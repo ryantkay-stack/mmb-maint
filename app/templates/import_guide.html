@@ -12,7 +12,9 @@
 
 <section class="card">
   <h2>What each column means</h2>
-  <p class="muted small">Required columns must have a value in every row. Optional columns can be left blank.</p>
+  <p class="muted small">Required columns must have a value in every row. Optional columns can be left blank.
+    The <strong>id</strong> column is filled in when you export. Keep it to update that exact record. Leave it blank to add a new record.
+    To empty a value on an existing record, type <strong>[clear]</strong> in that cell. A blank cell keeps the current value.</p>
   <div class="table-wrap"><table>
     <tr><th>Column</th><th>What to put in it</th><th>Example</th><th>Required?</th></tr>
     {% for c in columns %}

@@ -8,6 +8,8 @@ import pathlib
 import re
 import secrets
 
+import datetime as dt
+
 from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 
 from . import importer as imp
@@ -60,6 +62,29 @@ def guide(kind):
                            matches=imp.SPECS[kind]["matches"])
 
 
+@bp_import.get("/export/<kind>")
+def export(kind):
+    """Current records for one property, as CSV or Excel, ready to edit and import again."""
+    require_manager()
+    kind = _kind_or_404(kind)
+    prop = _property_or_flash(request.args.get("property_id"))
+    if prop is None:
+        abort(404)
+    fmt = "xlsx" if request.args.get("fmt") == "xlsx" else "csv"
+    headers, rows = imp.export_table(db(), kind, prop.id)
+    stamp = dt.date.today().isoformat()
+    safe_prop = re.sub(r"[^A-Za-z0-9]+", "-", prop.name).strip("-") or "property"
+    filename = f"{kind}-{safe_prop}-{stamp}.{fmt}"
+    if fmt == "xlsx":
+        data = imp.build_xlsx(kind, headers, rows)
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        data = imp.build_csv(headers, rows)
+        mimetype = "text/csv"
+    return Response(data, mimetype=mimetype,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @bp_import.get("/template/<kind>.csv")
 def template(kind):
     require_manager()
@@ -78,10 +103,10 @@ def check():
         flash("Choose the property these records belong to, then try again.", "error")
         return redirect(url_for("imports.index"))
     if upload is None or not upload.filename:
-        flash("Choose a CSV file to upload.", "error")
+        flash("Choose a CSV or Excel file to upload.", "error")
         return redirect(url_for("imports.index"))
-    if not upload.filename.lower().endswith(".csv"):
-        flash("That file is not a CSV. Save it as CSV (Comma delimited) and try again.", "error")
+    if not upload.filename.lower().endswith((".csv", ".xlsx")):
+        flash("That file is not a CSV or Excel file. Save it as CSV (Comma delimited) or Excel (.xlsx) and try again.", "error")
         return redirect(url_for("imports.index"))
     raw = upload.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:

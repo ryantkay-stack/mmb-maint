@@ -10,6 +10,32 @@
 
 <div class="two">
   <section class="card">
+    <h2>Export, edit, import again</h2>
+    <p class="muted small">Export the current records, make changes in Excel or Sheets, then upload the same file. Each record keeps its ID, so renamed records are updated, not copied.
+      Leave a cell blank to keep the current value. Type <strong>[clear]</strong> to empty it. Rows with a blank ID are added as new records.</p>
+    {% if not properties %}
+      <p class="empty">No property is available to export.</p>
+    {% else %}
+    <ul class="importlist">
+      {% for k in kinds %}
+      <li>
+        <form method="get" action="{{ url_for('imports.export', kind=k.key) }}">
+          <strong>{{ k.label }}</strong>
+          <div class="row-links">
+            <select name="property_id" aria-label="Property for {{ k.label }}">
+              {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" name="fmt" value="csv" class="secondary">Export CSV</button>
+            <button type="submit" name="fmt" value="xlsx" class="secondary">Export Excel</button>
+          </div>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
     <h2>1. Get a template</h2>
     <p class="muted small">Each template has an example row. Read the "How to fill this in" page first, then download the blank template.</p>
     <ul class="importlist">
@@ -41,9 +67,9 @@
       <select id="property_id" name="property_id" required>
         {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
       </select>
-      <label for="file">Your CSV file (2 MB or smaller)</label>
-      <input id="file" type="file" name="file" accept=".csv,text/csv" required>
-      <p class="muted small">Save from Excel or Google Sheets as <strong>CSV (Comma delimited)</strong>.
+      <label for="file">Your file (CSV or Excel, 2 MB or smaller)</label>
+      <input id="file" type="file" name="file" accept=".csv,.xlsx,text/csv" required>
+      <p class="muted small">Excel (.xlsx) and <strong>CSV (Comma delimited)</strong> both work.
         Nothing is saved yet. You will see a check report first.</p>
       <button type="submit">Check my file</button>
     </form>

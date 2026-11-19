@@ -25,7 +25,7 @@ def _upload(client, kind, prop_id, raw, name="file.csv"):
 def test_every_column_has_a_plain_language_guide():
     for kind, spec in imp.SPECS.items():
         for col in spec["required"] + spec["optional"]:
-            assert col in imp.COLUMN_GUIDE[kind], f"{kind}.{col} has no guide text"
+            assert col == "id" or col in imp.COLUMN_GUIDE[kind], f"{kind}.{col} has no guide text"
 
 
 def test_vendor_and_part_templates_check_clean(db, prop):

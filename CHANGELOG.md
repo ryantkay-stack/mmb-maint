@@ -1,5 +1,13 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.04
+
+- Export current vendors, assets, PM schedules or parts for a property, as CSV or Excel (.xlsx). Excel exports include a "How to fill this in" sheet.
+- Each exported row carries its record ID. Re-importing a file updates those exact records, including renamed ones. Blank IDs add new records. Unknown IDs are refused with a plain message.
+- Type [clear] in a cell to empty a field on an existing record. Blank cells keep the current value.
+- Excel (.xlsx) files can be imported as well as CSV.
+- No database changes from 1.03.
+
 ## Maj Management CMMS Alpha 1.03
 
 - Import from spreadsheets for vendors, assets, PM schedules and parts. Managers and administrators can download a template, read a plain-language guide to each column, upload a CSV, and review a check report before anything is saved.
