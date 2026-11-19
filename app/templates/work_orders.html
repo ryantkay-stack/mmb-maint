@@ -12,19 +12,6 @@
   <a class="button secondary" href="{{ url_for('main.export_work_orders', property=selected or '') }}">Export Excel</a>
 </div>
 
-<nav class="chips" aria-label="Quick filters">
-  {% set chip_list = [
-    ('All open', url_for('main.work_orders', open=1), request.args.get('open') == '1' and not request.args.get('priority') and not request.args.get('overdue') and not request.args.get('status')),
-    ('Emergency', url_for('main.work_orders', open=1, priority='Emergency'), request.args.get('priority') == 'Emergency'),
-    ('High', url_for('main.work_orders', open=1, priority='High'), request.args.get('priority') == 'High'),
-    ('Past due', url_for('main.work_orders', overdue=1), request.args.get('overdue') == '1'),
-    ('Completed', url_for('main.work_orders', status='Completed'), request.args.get('status') == 'Completed'),
-  ] %}
-  {% for label, link, on in chip_list %}
-    <a href="{{ link }}" {{ 'aria-current="true" class="on"'|safe if on }}>{{ label }}</a>
-  {% endfor %}
-</nav>
-
 <form method="get" class="card">
   <div class="toolbar">
     <div>

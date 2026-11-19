@@ -159,14 +159,6 @@
       {% endif %}
     </ul>
   </nav>
-
-  <nav class="bottombar" aria-label="Quick links">
-    <a href="{{ url_for('main.dashboard') }}">{{ navicon('dashboard') }}<span>Home</span></a>
-    <a href="{{ url_for('main.work_orders') }}">{{ navicon('workorders') }}<span>Work orders</span></a>
-    <a href="{{ url_for('main.scan') }}">{{ navicon('scan') }}<span>Scan</span></a>
-    <a href="{{ url_for('main.search') }}">{{ navicon('search') }}<span>Search</span></a>
-    <button type="button" class="morebtn" onclick="document.body.classList.toggle('nav-open')">{{ navicon('more') }}<span>More</span></button>
-  </nav>
   {% else %}
   <nav class="sidenav" id="sidenav" aria-label="Main navigation" hidden></nav>
   {% endif %}
@@ -297,34 +289,6 @@
   input.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
   document.addEventListener('click', function (e) {
     if (e.target !== input && !box.contains(e.target)) hide();
-  });
-})();
-</script>
-<script>
-// Detail pages with tabs (nav.tabs[data-tabs]). The address hash keeps the open tab.
-(function () {
-  document.querySelectorAll('nav.tabs[data-tabs]').forEach(function (nav) {
-    var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#tab-"]'));
-    if (!links.length) return;
-    function show(id) {
-      var wanted = links.some(function (a) { return a.getAttribute('href') === '#' + id; }) ? id : links[0].getAttribute('href').slice(1);
-      links.forEach(function (a) {
-        var on = a.getAttribute('href') === '#' + wanted;
-        a.classList.toggle('active', on);
-        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-        var panel = document.getElementById(a.getAttribute('href').slice(1));
-        if (panel) panel.hidden = !on;
-      });
-    }
-    links.forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        try { history.replaceState(null, '', a.getAttribute('href')); } catch (err) {}
-        show(a.getAttribute('href').slice(1));
-      });
-    });
-    show((location.hash || '').slice(1));
-    window.addEventListener('hashchange', function () { show((location.hash || '').slice(1)); });
   });
 })();
 </script>

@@ -22,9 +22,7 @@
   'archive': '<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>',
   'business': '<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>',
   'audit': '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
-   'more': '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
- 'search': '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
- 'lists': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  'lists': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
 } %}
 <svg class="navicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ paths[name]|safe }}</svg>
 {%- endmacro %}
@@ -234,9 +232,9 @@
 
 {# Drill-down location picker: property > building > floor > unit > room.
    tree comes from routes._location_tree(); current is the selected value like "unit:<id>". #}
-{% macro location_picker(tree, current='', required=True, legend='Where is it?') -%}
+{% macro location_picker(tree, current='', required=True) -%}
 <fieldset class="tree-pick">
-  <legend>{{ legend }}</legend>
+  <legend>Where is it?</legend>
   <p class="muted small">Open a property and pick the closest place: a room, a unit, a floor, a building, or the whole property.</p>
   {% for p in tree %}
   <details open>
@@ -418,14 +416,4 @@
     <button type="submit" name="reset" value="1" class="secondary small">Reset to default</button>
   </form>
 </details>
-{%- endmacro %}
-
-{# Tabs for a detail page. tabs = list of (id, label, count or None). The first tab opens by default.
-   Each panel is a <div class="tabpanel" id="tab-{id}">. The address keeps the open tab (#tab-id). #}
-{% macro tab_nav(tabs) -%}
-<nav class="tabs" data-tabs aria-label="Sections">
-  {% for tid, label, count in tabs %}
-  <a href="#tab-{{ tid }}"{% if loop.first %} class="active" aria-current="true"{% endif %}>{{ label }}{% if count is not none %} <span class="tabcount">{{ count }}</span>{% endif %}</a>
-  {% endfor %}
-</nav>
 {%- endmacro %}

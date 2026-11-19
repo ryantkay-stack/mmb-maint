@@ -42,16 +42,6 @@
                   <ul class="rooms">
                     {% for r in u.rooms %}
                     <li><a href="{{ url_for('main.room_detail', room_id=r.id) }}">{{ r.name }}</a> <span class="muted">{{ r.location_type }}</span></li>
-                    {% for a in assets_at.get(r.id, []) %}
-                    <li class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>
-                    {% endfor %}
-                    {% endfor %}
-                  </ul>
-                  {% endif %}
-                  {% if assets_at.get(u.unit.id) %}
-                  <ul class="rooms">
-                    {% for a in assets_at.get(u.unit.id, []) %}
-                    <li class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>
                     {% endfor %}
                   </ul>
                   {% endif %}
@@ -65,12 +55,6 @@
                   <span class="kind">{{ c.room.location_type }}</span>
                   <span class="counts">{{ c.open }} open · {{ c.assets }} assets</span>
                 </div>
-                {% for a in assets_at.get(c.room.id, []) %}
-                <div class="roomrow assetrow"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></div>
-                {% endfor %}
-                {% endfor %}
-                {% for a in assets_at.get(f.floor.id, []) %}
-                <div class="roomrow assetrow"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a> <span class="kind">{{ a.asset_type.value }}</span></div>
                 {% endfor %}
               </div>
             </details>

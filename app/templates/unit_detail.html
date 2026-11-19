@@ -3,106 +3,79 @@
 {% from "_edit.html" import place_edit, delete_card with context %}
 {% from "_macros.html" import period_form, cost_summary, month_table, people_and_vendors, wo_table with context %}
 {% from "_macros.html" import files_panel with context %}
-{% from "_macros.html" import wo_table, crumbs, tab_nav with context %}
+{% from "_macros.html" import wo_table, crumbs with context %}
 {% block title %}Unit {{ unit.unit_number }}{% endblock %}
 {% block content %}
 {{ crumbs(path) }}
-{% set open_orders = orders | selectattr('status', 'in', ['Open', 'Scheduled', 'In progress', 'On hold']) | list %}
 <div class="toolbar">
   <div>
     <h1>Unit {{ unit.unit_number }}</h1>
     <div class="muted">{{ unit.building.name if unit.building else '' }}{% if unit.floor %} · {{ unit.floor.name }}{% endif %}</div>
-    <div class="status-line">
-      <span class="badge">{{ unit.occupancy_status }}</span>
-      <span class="badge">{{ open_orders | length }} open</span>
-      <span class="badge">{{ assets | length }} assets</span>
-    </div>
   </div>
+  <span class="badge">{{ unit.occupancy_status }}</span>
   {% if g.user.role != 'Viewer' %}
     <a class="button" href="{{ url_for('main.new_work_order', where='unit:' ~ unit.id) }}">New work order</a>
   {% endif %}
   <a class="button secondary" href="{{ url_for('main.units') }}">All units</a>
 </div>
 
-{{ tab_nav([
-  ('overview', 'Overview', None),
-  ('assets', 'Assets', assets | length),
-  ('work', 'Work orders', orders | length),
-  ('documents', 'Documents and photos', documents | length),
-  ('costs', 'Costs', None),
-]) }}
-
-<div class="tabpanel" id="tab-overview">
-  <div class="two">
-    <div>
-      <section class="card">
-        <h2>Occupancy</h2>
-        {% if g.user.role in ('Administrator', 'Manager') %}
-        <form method="post" action="{{ url_for('main.set_occupancy', unit_id=unit.id) }}">
-          <select name="occupancy_status" aria-label="Occupancy">
-            {% for o in occupancy %}<option {% if o == unit.occupancy_status %}selected{% endif %}>{{ o }}</option>{% endfor %}
-          </select>
-          <button type="submit" class="secondary">Update</button>
-        </form>
-        {% endif %}
-        <p class="muted">Last changed: {{ unit.occupancy_updated_at.strftime('%Y-%m-%d') if unit.occupancy_updated_at else 'not recorded' }}</p>
-      </section>
-      {% if g.user.role in ('Administrator', 'Manager') %}
-        {{ place_edit('unit', unit, floors=floors) }}
-        {{ delete_card('unit', unit.id, 'unit') }}
-      {% endif %}
-    </div>
-    <div>
-      {{ codes_card('unit', unit) }}
-    </div>
-  </div>
-</div>
-
-<div class="tabpanel" id="tab-assets" hidden>
+<div class="grid">
   <section class="card">
-    <h2>Assets in this unit</h2>
-    {% if assets %}
-    <div class="table-wrap"><table>
-      <tr><th>Name</th><th>Make / model</th><th>Warranty</th></tr>
-      {% for a in assets %}
-      <tr>
-        <td><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></td>
-        <td>{{ (a.make or '') ~ ' ' ~ (a.model or '') }}</td>
-        <td>{{ a.warranty_expires or '' }}</td>
-      </tr>
-      {% endfor %}
-    </table></div>
-    {% else %}
-      <p class="empty">No assets yet. Add them on the Assets page.</p>
+    <h2>Occupancy</h2>
+    {% if g.user.role in ('Administrator', 'Manager') %}
+    <form method="post" action="{{ url_for('main.set_occupancy', unit_id=unit.id) }}">
+      <select name="occupancy_status">
+        {% for o in occupancy %}<option {% if o == unit.occupancy_status %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="secondary">Update</button>
+    </form>
     {% endif %}
+    <p class="muted">Last changed: {{ unit.occupancy_updated_at.strftime('%Y-%m-%d') if unit.occupancy_updated_at else 'not recorded' }}</p>
   </section>
 </div>
 
-<div class="tabpanel" id="tab-work" hidden>
-  <section class="card">
-    <h2>Work orders for this unit</h2>
-    {{ wo_table(orders, 'No work orders for this unit.') }}
-  </section>
-</div>
-
-<div class="tabpanel" id="tab-documents" hidden>
-  {{ files_panel('unit', unit.id, documents, can_edit) }}
-</div>
-
-<div class="tabpanel" id="tab-costs" hidden>
-  {% if can_costs %}
-  <section class="card" id="costs">
-    <h2>Costs</h2>
-    {{ period_form(choice) }}
-    {{ cost_summary(report) }}
-    <details>
-      <summary class="muted small">Month by month, and who did the work</summary>
-      {{ month_table(report) }}
-      {{ people_and_vendors(report) }}
-    </details>
-  </section>
+<div class="card">
+  <h2>Assets in this unit</h2>
+  {% if assets %}
+  <div class="table-wrap"><table>
+    <tr><th>Name</th><th>Make / model</th><th>Warranty</th></tr>
+    {% for a in assets %}
+    <tr>
+      <td><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></td>
+      <td>{{ (a.make or '') ~ ' ' ~ (a.model or '') }}</td>
+      <td>{{ a.warranty_expires or '' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
   {% else %}
-    <p class="empty">Costs are visible to managers and administrators.</p>
+    <p class="empty">No assets yet. Add them on the Assets page.</p>
   {% endif %}
 </div>
+
+<div class="card">
+  <h2>Work orders for this unit</h2>
+  {{ wo_table(orders, 'No work orders for this unit.') }}
+</div>
+
+{{ codes_card('unit', unit) }}
+{{ files_panel('unit', unit.id, documents, can_edit) }}
+
+{% if can_costs %}
+<section class="card" id="costs">
+  <h2>Costs</h2>
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+  <details>
+    <summary class="muted small">Month by month, and who did the work</summary>
+    {{ month_table(report) }}
+    {{ people_and_vendors(report) }}
+  </details>
+</section>
+{% endif %}
+{% if g.user.role in ('Administrator', 'Manager') %}
+<div class="two">
+  {{ place_edit('unit', unit, floors=floors) }}
+  {{ delete_card('unit', unit.id, 'unit') }}
+</div>
+{% endif %}
 {% endblock %}

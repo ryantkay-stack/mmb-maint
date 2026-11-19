@@ -86,93 +86,109 @@
 </form>
 
 {% else %}
-<form method="post" class="card" id="new-wo">
+<form method="post" class="card">
   {% if code %}<input type="hidden" name="code" value="{{ code }}">
   <p class="flash ok">This new work order will be linked to the scanned code <code>{{ code }}</code>.</p>{% endif %}
+  <h2>Where</h2>
+  <p class="muted">Pick the most specific place you know. Work on a room goes to the room. Work on a whole floor goes to the floor.</p>
+  {{ location_picker(tree, current_scope or '') }}
+  {{ asset_checkboxes(assets, selected_asset_ids) }}
 
-  <fieldset>
-    <legend><span class="stepno">1</span> What is the problem?</legend>
-    <label for="title">Short description</label>
-    <input id="title" type="text" name="title" required placeholder="e.g., Kitchen sink is leaking" aria-describedby="title-help">
-    <p id="title-help" class="muted small">A few words is enough. You can add more detail below.</p>
-    <label for="description">More detail (optional)</label>
-    <textarea id="description" name="description"></textarea>
-  </fieldset>
-
-  <fieldset>
-    <legend><span class="stepno">2</span> Where is it?</legend>
-    <p class="muted">Pick the most specific place you know. Work on a room goes to the room. Work on a whole floor goes to the floor.</p>
-    {{ location_picker(tree, current_scope or '', legend='Choose the closest place') }}
-    {{ asset_checkboxes(assets, selected_asset_ids) }}
-  </fieldset>
-
-  <fieldset>
-    <legend><span class="stepno">3</span> How urgent is it?</legend>
-    <div class="choices" role="radiogroup" aria-label="Priority">
-      {% for p in priorities %}
-      <label class="choice">
-        <input type="radio" name="priority" value="{{ p }}" {% if p == 'Normal' %}checked{% endif %}>
-        <span>{{ p }}</span>
-        <span class="muted small">{% if p == 'Emergency' %}Someone may be hurt, or water, gas, fire or power is involved{% elif p == 'High' %}Needs doing within a day or two{% elif p == 'Normal' %}Can wait for the usual schedule{% else %}Whenever there is time{% endif %}</span>
-      </label>
-      {% endfor %}
+  <h2>What</h2>
+  <div class="row">
+    <div>
+      <label for="classification_id">Classification</label>
+      <select id="classification_id" name="classification_id" required>
+        {% for c in lookups.classification %}<option value="{{ c.id }}" {% if c.value == 'Corrective' %}selected{% endif %}>{{ c.value }}</option>{% endfor %}
+      </select>
     </div>
-    <label for="due_date">Needed by (optional)</label>
-    <input id="due_date" type="date" name="due_date">
-  </fieldset>
-
-  <fieldset>
-    <legend><span class="stepno">4</span> Who should do it?</legend>
-    <label for="assignee">Assign to</label>
-    <select id="assignee" name="assignee">
-      <option value="">Not sure yet. Managers will decide.</option>
-      {% for value, label in assignee_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-    </select>
-  </fieldset>
-
-  <details class="moredetails">
-    <summary>More details (optional)</summary>
-    <div class="row">
-      <div>
-        <label for="classification_id">Type of work</label>
-        <select id="classification_id" name="classification_id" required>
-          {% for c in lookups.classification %}<option value="{{ c.id }}" {% if c.value == 'Corrective' %}selected{% endif %}>{{ c.value }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label for="requested_by">Requested by</label>
-        <input id="requested_by" type="text" name="requested_by">
-      </div>
-      <div>
-        <label for="request_source_id">Request source</label>
-        <select id="request_source_id" name="request_source_id">
-          <option value="">None</option>
-          {% for s in lookups.request_source %}<option value="{{ s.id }}">{{ s.value }}</option>{% endfor %}
-        </select>
-      </div>
+    <div>
+      <label for="priority">Priority</label>
+      <select id="priority" name="priority">
+        {% for p in priorities %}<option {% if p == 'Normal' %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
     </div>
-    <div class="row">
-      <div>
-        <label for="checklist_template_id">Checklist</label>
-        <select id="checklist_template_id" name="checklist_template_id">
-          <option value="">None</option>
-          {% for t in checklist_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label for="safety_flags">Safety flags</label>
-        <input id="safety_flags" type="text" name="safety_flags" placeholder="e.g., lockout/tagout">
-      </div>
-      <div>
-        <label for="permit_number">Permit number</label>
-        <input id="permit_number" type="text" name="permit_number">
-      </div>
+    <div>
+      <label for="due_date">Due date</label>
+      <input id="due_date" type="date" name="due_date">
     </div>
-    <label class="check"><input type="checkbox" name="permit_required"> Permit required</label>
-    <label for="tenant_entry_notes">Tenant access notes (leased units only)</label>
-    <textarea id="tenant_entry_notes" name="tenant_entry_notes"></textarea>
-    <p class="muted small">Failure coding (condition, failure found, action taken) can be added after the work is done.</p>
-  </details>
+  </div>
+  <label for="title">Title</label>
+  <input id="title" type="text" name="title" required>
+  <label for="description">Description</label>
+  <textarea id="description" name="description"></textarea>
+
+  <div class="row">
+    <div>
+      <label for="requested_by">Requested by</label>
+      <input id="requested_by" type="text" name="requested_by">
+    </div>
+    <div>
+      <label for="request_source_id">Request source</label>
+      <select id="request_source_id" name="request_source_id">
+        <option value="">None</option>
+        {% for s in lookups.request_source %}<option value="{{ s.id }}">{{ s.value }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <h2>Failure coding (optional now, required to complete corrective work)</h2>
+  <div class="row">
+    <div>
+      <label for="condition_id">Condition observed</label>
+      <select id="condition_id" name="condition_id">
+        <option value="">Not coded yet</option>
+        {% for c in lookups.failure_condition %}<option value="{{ c.id }}">{{ c.value }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="failure_mode_id">Failure found</label>
+      <select id="failure_mode_id" name="failure_mode_id">
+        <option value="">Not coded yet</option>
+        {% for m in lookups.failure_mode %}<option value="{{ m.id }}">{{ m.value }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="action_id">Action taken</label>
+      <select id="action_id" name="action_id">
+        <option value="">Not coded yet</option>
+        {% for a in lookups.failure_action %}<option value="{{ a.id }}">{{ a.value }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <h2>Assignment and checklist</h2>
+  <div class="row">
+    <div>
+      <label for="assignee">Assign to</label>
+      <select id="assignee" name="assignee">
+        <option value="">Unassigned (visible to all, editable by managers)</option>
+        {% for value, label in assignee_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="checklist_template_id">Checklist</label>
+      <select id="checklist_template_id" name="checklist_template_id">
+        <option value="">None</option>
+        {% for t in checklist_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <h2>Access and safety</h2>
+  <label for="tenant_entry_notes">Tenant access notes (leased units only)</label>
+  <textarea id="tenant_entry_notes" name="tenant_entry_notes"></textarea>
+  <div class="row">
+    <div>
+      <label for="safety_flags">Safety flags</label>
+      <input id="safety_flags" type="text" name="safety_flags" placeholder="e.g., lockout/tagout">
+    </div>
+    <div>
+      <label for="permit_number">Permit number</label>
+      <input id="permit_number" type="text" name="permit_number">
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" name="permit_required"> Permit required</label>
 
   <button type="submit">Create work order</button>
   <a class="button secondary" href="{{ url_for('main.work_orders') }}">Cancel</a>

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import scope_select, season_fields, pager, sort_headers, columns_picker, asset_checkboxes with context %}
-{% block title %}Recurring maintenance{% endblock %}
+{% block title %}PM schedules{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <h1>Recurring maintenance</h1>
+  <h1>PM schedules</h1>
   <form method="post" action="{{ url_for('main.run_pm_now') }}">
     <button type="submit" class="secondary">Create due work orders now</button>
   </form>

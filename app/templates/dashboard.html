@@ -1,12 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import wo_table, priority_badge, wo_where with context %}
-{% block title %}Home{% endblock %}
+{% from "_macros.html" import wo_table with context %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <div>
-    <h1>Hello, {{ g.user.display_name }}</h1>
-    <p class="muted">{{ g.user.role }}. Here is what needs you.</p>
-  </div>
   <form method="get" action="{{ url_for('main.dashboard') }}">
     <div>
       <label for="property">Property</label>
@@ -18,100 +14,48 @@
       </select>
     </div>
   </form>
-  {% if g.user.role != 'Viewer' %}
-    <a class="button" href="{{ url_for('main.new_work_order') }}">New work order</a>
-  {% endif %}
+  <div class="muted">Showing work for {{ g.user.display_name }} as {{ g.user.role }}</div>
 </div>
 
-{% if setup %}
-<section class="card">
-  <h2>Set up your building</h2>
-  <p class="muted">Four steps. Each one can be done later.</p>
-  <ol>
-    {% for label, done, link in setup %}
-    <li>{% if done %}<span class="badge completed">Done</span> {{ label }}{% else %}<a href="{{ link }}">{{ label }}</a>{% endif %}</li>
-    {% endfor %}
-  </ol>
-</section>
-{% endif %}
+<div class="card">
+  <h2>Overdue <span class="muted">({{ data.overdue|length }})</span></h2>
+  {{ wo_table(data.overdue, 'Nothing overdue.') }}
+</div>
 
 <div class="grid">
-  <a class="card" href="{{ url_for('main.work_orders', priority='Emergency', open=1) }}" style="text-decoration:none;color:inherit">
-    <div class="muted">Emergencies</div>
-    <div style="font-size:40px;font-weight:700;color:#b42318">{{ counts.emergency }}</div>
-    <span class="badge emergency">Respond now</span>
-  </a>
-  <a class="card" href="{{ url_for('main.work_orders', overdue=1) }}" style="text-decoration:none;color:inherit">
-    <div class="muted">Past due</div>
-    <div style="font-size:40px;font-weight:700;color:#b54708">{{ counts.overdue }}</div>
-    <span class="badge overdue">Late</span>
-  </a>
-  <a class="card" href="{{ url_for('main.work_orders', open=1, due='week') }}" style="text-decoration:none;color:inherit">
-    <div class="muted">Due this week</div>
-    <div style="font-size:40px;font-weight:700;color:#4b5721">{{ counts.due_week }}</div>
-    <span class="badge">Plan the week</span>
-  </a>
+  <section class="card">
+    <h2>Due this week <span class="muted">({{ data.due_week|length }})</span></h2>
+    {{ wo_table(data.due_week, 'Nothing due in the next 7 days.') }}
+  </section>
+  <section class="card">
+    <h2>Recently completed</h2>
+    {{ wo_table(data.completed, 'No completed work yet.') }}
+  </section>
 </div>
 
-<section class="card">
-  <h2>Needs attention</h2>
-  {% if attention %}
+<div class="card">
+  <h2>Backlog <span class="muted">(open, not yet scheduled)</span></h2>
+  {{ wo_table(data.backlog, 'No unscheduled work.') }}
+</div>
+
+{% if g.user.role in ('Administrator', 'Manager') %}
+<div class="card">
+  <h2>Expiring and expired</h2>
+  {% if expiring %}
   <div class="table-wrap"><table>
-    <tr><th>Priority</th><th>Work</th><th>Where</th><th>Due</th></tr>
-    {% for wo in attention %}
-    <tr>
-      <td>{{ priority_badge(wo.priority) }}</td>
-      <td><a href="{{ url_for('main.work_order_detail', wo_id=wo.id) }}">{{ wo.title }}</a></td>
-      <td>{{ wo_where(wo) }}</td>
-      <td>{{ wo.due_date or '–' }}</td>
+    <tr><th>Type</th><th>Item</th><th>Date</th><th></th></tr>
+    {% for item in expiring %}
+    <tr class="{{ 'overdue' if item.expired }}">
+      <td>{{ item.kind }}</td>
+      <td>{{ item.name }}</td>
+      <td>{{ item.date }}</td>
+      <td><a href="{{ item.link }}">Open</a></td>
     </tr>
     {% endfor %}
   </table></div>
   {% else %}
-    <p class="empty">Nothing needs attention right now.</p>
+    <p class="empty">Nothing expiring in the next 60 days.</p>
   {% endif %}
-  <p><a href="{{ url_for('main.work_orders', open=1) }}">See all open work</a></p>
-</section>
-
-<details class="card">
-  <summary><strong>See everything</strong> <span class="muted small">overdue, due this week, backlog, recently completed, and expiring items</span></summary>
-  <div class="card">
-    <h2>Overdue <span class="muted">({{ data.overdue|length }})</span></h2>
-    {{ wo_table(data.overdue, 'Nothing overdue.') }}
-  </div>
-  <div class="grid">
-    <section class="card">
-      <h2>Due this week <span class="muted">({{ data.due_week|length }})</span></h2>
-      {{ wo_table(data.due_week, 'Nothing due in the next 7 days.') }}
-    </section>
-    <section class="card">
-      <h2>Recently completed</h2>
-      {{ wo_table(data.completed, 'No completed work yet.') }}
-    </section>
-  </div>
-  <div class="card">
-    <h2>Backlog <span class="muted">(open, not yet scheduled)</span></h2>
-    {{ wo_table(data.backlog, 'No unscheduled work.') }}
-  </div>
-  {% if g.user.role in ('Administrator', 'Manager') %}
-  <div class="card">
-    <h2>Expiring and expired</h2>
-    {% if expiring %}
-    <div class="table-wrap"><table>
-      <tr><th>Type</th><th>Item</th><th>Date</th><th></th></tr>
-      {% for item in expiring %}
-      <tr class="{{ 'overdue' if item.expired }}">
-        <td>{{ item.kind }}</td>
-        <td>{{ item.name }}</td>
-        <td>{{ item.date }}</td>
-        <td><a href="{{ item.link }}">Open</a></td>
-      </tr>
-      {% endfor %}
-    </table></div>
-    {% else %}
-      <p class="empty">Nothing expiring in the next 60 days.</p>
-    {% endif %}
-  </div>
-  {% endif %}
-</details>
+</div>
+{% endif %}
 {% endblock %}

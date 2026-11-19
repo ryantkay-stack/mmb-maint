@@ -3,20 +3,14 @@
 {% from "_edit.html" import delete_button %}
 {% from "_macros.html" import period_form, cost_summary, month_table, people_and_vendors, wo_table with context %}
 {% from "_macros.html" import files_panel with context %}
-{% from "_macros.html" import wo_table, crumbs, scope_select, tab_nav with context %}
+{% from "_macros.html" import wo_table, crumbs, scope_select with context %}
 {% block title %}{{ asset.name }}{% endblock %}
 {% block content %}
 {{ crumbs(path) }}
-{% set open_orders = orders | selectattr('status', 'in', ['Open', 'Scheduled', 'In progress', 'On hold']) | list %}
 <div class="toolbar">
   <div>
     <h1>{{ asset.name }}</h1>
     <div class="muted">{{ asset.asset_type.value }}</div>
-    <div class="status-line">
-      <span class="badge">{{ open_orders | length }} open</span>
-      {% if asset.inspection_due %}<span class="badge">Inspection due {{ asset.inspection_due }}</span>{% endif %}
-      {% if asset.warranty_expires %}<span class="badge">Warranty to {{ asset.warranty_expires }}</span>{% endif %}
-    </div>
   </div>
   {% if can_edit %}
     <a class="button" href="{{ url_for('main.new_work_order', where=current_scope, asset=asset.id) }}">New work order</a>
@@ -24,117 +18,97 @@
   <a class="button secondary" href="{{ url_for('main.assets') }}">All assets</a>
 </div>
 
-{{ tab_nav([
-  ('overview', 'Overview', None),
-  ('work', 'Work orders', orders | length),
-  ('maintenance', 'Maintenance', schedules | length),
-  ('documents', 'Documents and photos', documents | length),
-  ('costs', 'Costs', None),
-]) }}
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Work orders</h2>
+      {{ wo_table(orders, 'No work orders for this asset.') }}
+    </section>
 
-<div class="tabpanel" id="tab-overview">
-  <div class="two">
-    <div>
-      {% if g.user.role in ('Administrator', 'Manager') %}
-      <section class="card">
-        <h2>Details</h2>
-        <form method="post" action="{{ url_for('main.update_asset', asset_id=asset.id) }}">
-          <label for="name">Name</label>
-          <input id="name" type="text" name="name" value="{{ asset.name }}" required>
-          <label for="asset_type_id">Asset type</label>
-          <select id="asset_type_id" name="asset_type_id">
-            {% for t in lookups.asset_type %}<option value="{{ t.id }}" {% if t.id == asset.asset_type_id %}selected{% endif %}>{{ t.value }}</option>{% endfor %}
-          </select>
-          <div class="row">
-            <div><label for="make">Make</label><input id="make" type="text" name="make" value="{{ asset.make or '' }}"></div>
-            <div><label for="model">Model</label><input id="model" type="text" name="model" value="{{ asset.model or '' }}"></div>
-          </div>
-          <label for="serial_number">Serial number</label>
-          <input id="serial_number" type="text" name="serial_number" value="{{ asset.serial_number or '' }}">
-          <div class="row">
-            <div><label for="install_date">Install date</label><input id="install_date" type="date" name="install_date" value="{{ asset.install_date or '' }}"></div>
-            <div><label for="warranty_expires">Warranty expires</label><input id="warranty_expires" type="date" name="warranty_expires" value="{{ asset.warranty_expires or '' }}"></div>
-          </div>
-          <div class="row">
-            <div><label for="certificate_expires">Certificate expires</label><input id="certificate_expires" type="date" name="certificate_expires" value="{{ asset.certificate_expires or '' }}"></div>
-            <div><label for="inspection_due">Next inspection due</label><input id="inspection_due" type="date" name="inspection_due" value="{{ asset.inspection_due or '' }}"></div>
-          </div>
-          <label for="expected_life_years">Expected life (years)</label>
-          <input id="expected_life_years" type="number" name="expected_life_years" value="{{ asset.expected_life_years or '' }}">
-          {{ scope_select('where', scopes, current=current_scope, required=True, label='Where') }}
-          <label for="parent_asset_id">Parent asset</label>
-          <select id="parent_asset_id" name="parent_asset_id">
-            <option value="">None</option>
-            {% for a in all_assets %}{% if a.id != asset.id %}<option value="{{ a.id }}" {% if a.id == asset.parent_asset_id %}selected{% endif %}>{{ a.name }}</option>{% endif %}{% endfor %}
-          </select>
-          <label class="check"><input type="checkbox" name="active" {% if asset.active %}checked{% endif %}> Active</label>
-          <button type="submit">Save</button>
-        </form>
-        {{ delete_button('asset', asset.id, 'asset') }}
-      </section>
+    <section class="card">
+      <h2>Preventive maintenance</h2>
+      {% if schedules %}
+      <div class="table-wrap"><table>
+        <tr><th>Schedule</th><th>Every</th><th>Next due</th><th>Active</th></tr>
+        {% for s in schedules %}
+        <tr>
+          <td>{{ s.name }}</td>
+          <td>{{ s.interval_count }} {{ s.interval_unit }}</td>
+          <td>{{ s.next_due_date }}</td>
+          <td>{{ 'Yes' if s.active else 'No' }}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
       {% else %}
-      <section class="card">
-        <h2>Details</h2>
-        <dl class="kv">
-          <dt>Make / model</dt><dd>{{ (asset.make or '') ~ ' ' ~ (asset.model or '') }}</dd>
-          <dt>Serial</dt><dd>{{ asset.serial_number or '' }}</dd>
-          <dt>Warranty expires</dt><dd>{{ asset.warranty_expires or '' }}</dd>
-        </dl>
-      </section>
+        <p class="empty">No PM schedules for this asset.</p>
       {% endif %}
-    </div>
-    <div>
-      {{ codes_card('asset', asset) }}
-    </div>
+    </section>
+
+    {{ codes_card('asset', asset) }}
+{{ files_panel('asset', asset.id, documents, can_edit) }}
+  </div>
+
+  <div>
+    {% if g.user.role in ('Administrator', 'Manager') %}
+    <section class="card">
+      <h2>Details</h2>
+      <form method="post" action="{{ url_for('main.update_asset', asset_id=asset.id) }}">
+        <label for="name">Name</label>
+        <input id="name" type="text" name="name" value="{{ asset.name }}" required>
+        <label for="asset_type_id">Asset type</label>
+        <select id="asset_type_id" name="asset_type_id">
+          {% for t in lookups.asset_type %}<option value="{{ t.id }}" {% if t.id == asset.asset_type_id %}selected{% endif %}>{{ t.value }}</option>{% endfor %}
+        </select>
+        <div class="row">
+          <div><label for="make">Make</label><input id="make" type="text" name="make" value="{{ asset.make or '' }}"></div>
+          <div><label for="model">Model</label><input id="model" type="text" name="model" value="{{ asset.model or '' }}"></div>
+        </div>
+        <label for="serial_number">Serial number</label>
+        <input id="serial_number" type="text" name="serial_number" value="{{ asset.serial_number or '' }}">
+        <div class="row">
+          <div><label for="install_date">Install date</label><input id="install_date" type="date" name="install_date" value="{{ asset.install_date or '' }}"></div>
+          <div><label for="warranty_expires">Warranty expires</label><input id="warranty_expires" type="date" name="warranty_expires" value="{{ asset.warranty_expires or '' }}"></div>
+        </div>
+        <div class="row">
+          <div><label for="certificate_expires">Certificate expires</label><input id="certificate_expires" type="date" name="certificate_expires" value="{{ asset.certificate_expires or '' }}"></div>
+          <div><label for="inspection_due">Next inspection due</label><input id="inspection_due" type="date" name="inspection_due" value="{{ asset.inspection_due or '' }}"></div>
+        </div>
+        <label for="expected_life_years">Expected life (years)</label>
+        <input id="expected_life_years" type="number" name="expected_life_years" value="{{ asset.expected_life_years or '' }}">
+        {{ scope_select('where', scopes, current=current_scope, required=True, label='Where') }}
+        <label for="parent_asset_id">Parent asset</label>
+        <select id="parent_asset_id" name="parent_asset_id">
+          <option value="">None</option>
+          {% for a in all_assets %}{% if a.id != asset.id %}<option value="{{ a.id }}" {% if a.id == asset.parent_asset_id %}selected{% endif %}>{{ a.name }}</option>{% endif %}{% endfor %}
+        </select>
+        <label class="check"><input type="checkbox" name="active" {% if asset.active %}checked{% endif %}> Active</label>
+        <button type="submit">Save</button>
+      </form>
+      {{ delete_button('asset', asset.id, 'asset') }}
+    </section>
+    {% else %}
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="kv">
+        <dt>Make / model</dt><dd>{{ (asset.make or '') ~ ' ' ~ (asset.model or '') }}</dd>
+        <dt>Serial</dt><dd>{{ asset.serial_number or '' }}</dd>
+        <dt>Warranty expires</dt><dd>{{ asset.warranty_expires or '' }}</dd>
+      </dl>
+    </section>
+    {% endif %}
   </div>
 </div>
 
-<div class="tabpanel" id="tab-work" hidden>
-  <section class="card">
-    <h2>Work orders</h2>
-    {{ wo_table(orders, 'No work orders for this asset.') }}
-  </section>
-</div>
-
-<div class="tabpanel" id="tab-maintenance" hidden>
-  <section class="card">
-    <h2>Preventive maintenance</h2>
-    {% if schedules %}
-    <div class="table-wrap"><table>
-      <tr><th>Schedule</th><th>Every</th><th>Next due</th><th>Active</th></tr>
-      {% for s in schedules %}
-      <tr>
-        <td><a href="{{ url_for('main.pm_schedule_detail', schedule_id=s.id) }}">{{ s.name }}</a></td>
-        <td>{{ s.interval_count }} {{ s.interval_unit }}</td>
-        <td>{{ s.next_due_date }}</td>
-        <td>{{ 'Yes' if s.active else 'No' }}</td>
-      </tr>
-      {% endfor %}
-    </table></div>
-    {% else %}
-      <p class="empty">No recurring maintenance for this asset.</p>
-    {% endif %}
-  </section>
-</div>
-
-<div class="tabpanel" id="tab-documents" hidden>
-  {{ files_panel('asset', asset.id, documents, can_edit) }}
-</div>
-
-<div class="tabpanel" id="tab-costs" hidden>
-  {% if can_costs %}
-  <section class="card" id="costs">
-    <h2>Costs</h2>
-    {{ period_form(choice) }}
-    {{ cost_summary(report) }}
-    <details>
-      <summary class="muted small">Month by month, and who did the work</summary>
-      {{ month_table(report) }}
-      {{ people_and_vendors(report) }}
-    </details>
-  </section>
-  {% else %}
-    <p class="empty">Costs are visible to managers and administrators.</p>
-  {% endif %}
-</div>
+{% if can_costs %}
+<section class="card" id="costs">
+  <h2>Costs</h2>
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+  <details>
+    <summary class="muted small">Month by month, and who did the work</summary>
+    {{ month_table(report) }}
+    {{ people_and_vendors(report) }}
+  </details>
+</section>
+{% endif %}
 {% endblock %}
