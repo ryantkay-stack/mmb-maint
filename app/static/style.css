@@ -318,3 +318,8 @@ fieldset.months .check { font-weight: normal; }
 
 /* Top-level menu groups line up with the padded menu items above and below them. */
 .sidenav li.navgroup > details > summary { padding: 7px 10px; }
+
+/* CSV import pages (1.03) */
+.importlist { list-style: none; padding: 0; margin: 0; }
+.importlist li { padding: 12px 0; border-bottom: 1px solid #dae2e6; }
+.row-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}How to fill in {{ label }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>How to fill in {{ label|lower }}</h1>
+    <div class="muted">Each row is one record. Column names must match the top row exactly.</div>
+  </div>
+  <a class="button" href="{{ url_for('imports.template', kind=kind) }}">Download blank template</a>
+  <a class="button secondary" href="{{ url_for('imports.index') }}">Back to import</a>
+</div>
+
+<section class="card">
+  <h2>What each column means</h2>
+  <p class="muted small">Required columns must have a value in every row. Optional columns can be left blank.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Column</th><th>What to put in it</th><th>Example</th><th>Required?</th></tr>
+    {% for c in columns %}
+    <tr>
+      <td><strong>{{ c.label }}</strong><div class="muted small">column name: {{ c.column }}</div></td>
+      <td>{{ c.what }}</td>
+      <td>{{ c.example }}</td>
+      <td>{{ 'Yes' if c.required else 'No' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Example rows</h2>
+  <p class="muted small">These examples come from the template. The names must match records already in the app, such as a building, floor or asset. Replace them with your own.</p>
+  <div class="table-wrap"><table>
+    <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr>
+    {% for row in examples %}
+    <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted small">Matching rule: records are matched by {{ matches }}. A matching record is updated, not duplicated.</p>
+</section>
+{% endblock %}

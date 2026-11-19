@@ -1,0 +1,5 @@
+name,asset_type,make,model,serial_number,install_date,warranty_expires,expected_life_years,certificate_expires,inspection_due,building,floor,unit_number,location,parent_asset,active
+Hallway HVAC unit,Hallway HVAC unit,Carrier,50TCQ,CR-2291-04,2019-05-14,2024-05-14,15,,,Main building,Floor 3,,,,yes
+Passenger elevator 1,Elevator,Otis,Gen2,OT-7781,2008-09-01,,25,2027-02-28,2026-12-15,Main building,,,Elevator machine room,,yes
+Kitchen dishwasher,Dishwasher,Whirlpool,WDT750,WP-5520-A,2023-08-10,2025-08-10,10,,,Main building,Floor 3,305,,,yes
+Dryer vent fan,Exhaust fan,Broan,L100,BR-1140,2021-03-02,,8,,,Main building,Floor 3,,Laundry room,,yes

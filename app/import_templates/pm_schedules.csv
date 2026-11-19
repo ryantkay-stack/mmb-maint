@@ -1,0 +1,4 @@
+name,description,asset,location,unit_number,floor,building,priority,interval_count,interval_unit,next_due_date,season,custom_months,active
+Replace HVAC filter,Replace the 1-inch filter and check the drain line,Hallway HVAC unit,,,Floor 3,Main building,Normal,3,months,2026-12-01,Year-round,,yes
+Elevator inspection,State inspection and certificate renewal,Passenger elevator 1,,,,Main building,High,12,months,2027-02-01,Year-round,,yes
+Clean dryer vent,Clean lint from the vent and check the cap,Dryer vent fan,Laundry room,,Floor 3,Main building,Normal,6,months,2026-11-15,Custom,"3,4,9,10",yes

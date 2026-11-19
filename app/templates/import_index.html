@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Import from spreadsheets{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Import from spreadsheets</h1>
+    <div class="muted">Load vendors, assets, PM schedules or parts from a CSV file. Start with the template, fill it in, then upload it here.</div>
+  </div>
+</div>
+
+<div class="two">
+  <section class="card">
+    <h2>1. Get a template</h2>
+    <p class="muted small">Each template has an example row. Read the "How to fill this in" page first, then download the blank template.</p>
+    <ul class="importlist">
+      {% for k in kinds %}
+      <li>
+        <strong>{{ k.label }}</strong>
+        <span class="muted small">Matches existing records by {{ k.matches }}.</span>
+        <div class="row-links">
+          <a class="button secondary" href="{{ url_for('imports.guide', kind=k.key) }}">How to fill this in</a>
+          <a class="button secondary" href="{{ url_for('imports.template', kind=k.key) }}">Download template</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small">Import Assets before PM schedules, because each PM schedule refers to an asset by name.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Upload your file</h2>
+    {% if not properties %}
+      <p class="empty">You do not have a property to import into yet. Ask an administrator to give you access.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('imports.check') }}" enctype="multipart/form-data">
+      <label for="kind">What kind of records is this?</label>
+      <select id="kind" name="kind" required>
+        {% for k in kinds %}<option value="{{ k.key }}">{{ k.label }}</option>{% endfor %}
+      </select>
+      <label for="property_id">Which property do these belong to?</label>
+      <select id="property_id" name="property_id" required>
+        {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <label for="file">Your CSV file (2 MB or smaller)</label>
+      <input id="file" type="file" name="file" accept=".csv,text/csv" required>
+      <p class="muted small">Save from Excel or Google Sheets as <strong>CSV (Comma delimited)</strong>.
+        Nothing is saved yet. You will see a check report first.</p>
+      <button type="submit">Check my file</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

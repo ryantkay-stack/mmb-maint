@@ -142,6 +142,9 @@
         </details>
       </li>
       {% endif %}
+      {% if g.user and g.user.role in ('Administrator', 'Manager') %}
+      <li><a href="{{ url_for('imports.index') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint and request.endpoint.startswith('imports.') }}>{{ navicon('lists') }}Import from spreadsheets</a></li>
+      {% endif %}
       {% if g.user and g.user.role == 'Administrator' %}
       <li class="navgroup">
         {% set admin_here = request.endpoint in ['main.users', 'main.archive', 'main.business_units', 'main.audit_log', 'main.lookups_index'] %}

@@ -1,5 +1,12 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.03
+
+- Import from spreadsheets for vendors, assets, PM schedules and parts. Managers and administrators can download a template, read a plain-language guide to each column, upload a CSV, and review a check report before anything is saved.
+- Re-importing updates matching records instead of creating duplicates. Blank cells never erase data.
+- Import is in the side menu for managers and administrators.
+- No database changes from 1.02.
+
 ## Maj Management CMMS Alpha 1.02
 
 - Asset, unit and recurring maintenance pages are organized in tabs. Each tab shows its count, and the page address keeps the open tab. Asset and unit headers show open work, inspection and warranty dates.
