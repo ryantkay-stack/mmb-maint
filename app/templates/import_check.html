@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Check your {{ label|lower }} file{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Check your file</h1>
+    <div class="muted">{{ label }} for {{ prop.name }}. Nothing has been saved yet.</div>
+  </div>
+  <a class="button secondary" href="{{ url_for('imports.index') }}">Upload a different file</a>
+</div>
+
+<section class="card">
+  <h2>{{ summary }}</h2>
+  {% for p in report.file_problems %}<div class="flash error">{{ p }}</div>{% endfor %}
+  {% for w in report.warnings %}<div class="flash">{{ w }}</div>{% endfor %}
+
+  {% if report.ok %}
+    <p>Every row passed the check. Press <strong>Import</strong> to save them.</p>
+    <form method="post" action="{{ url_for('imports.apply') }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="property_id" value="{{ prop.id }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit">Import {{ report.rows|length }} {{ 'row' if report.rows|length == 1 else 'rows' }}</button>
+    </form>
+  {% elif report.rows %}
+    <p>Fix the rows marked <strong>To fix</strong>, save the file, and upload it again. The other rows are fine, but nothing is saved until every row passes.</p>
+  {% endif %}
+</section>
+
+{% if report.rows %}
+<section class="card">
+  <h2>Row by row</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Line in file</th><th>Name</th><th>Result</th><th>What to fix</th></tr>
+    {% for r in report.rows %}
+    <tr>
+      <td>{{ r.line }}</td>
+      <td>{{ r.label or '(no name)' }}</td>
+      <td>
+        {% if r.action == 'create' %}<span class="badge">New</span>
+        {% elif r.action == 'update' %}<span class="badge">Update</span>
+        {% else %}<span class="badge emergency">To fix</span>{% endif %}
+      </td>
+      <td>{% for p in r.problems %}<div>{{ p }}</div>{% else %}<span class="muted">Ready</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,4 @@
+company_name,contact_name,phone,email,license_number,license_expires,insurance_expires,w9_on_file,status
+Riverside Plumbing Co.,Dana Ortiz,215-555-0142,dana@riversideplumbing.example,PA-PL-20391,2027-06-30,2027-01-15,yes,Active
+Keystone Elevator Service,Marcus Bell,215-555-0177,service@keystone-elevator.example,PA-EL-88412,2027-03-31,2026-12-31,yes,Active
+Delaware Valley HVAC,,215-555-0199,,PA-HV-40215,2026-11-30,2027-04-01,no,Active
