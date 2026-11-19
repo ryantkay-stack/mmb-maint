@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,6 +27,10 @@ from .models import (
     PRIORITIES, Property, SEASON_CHOICES, Unit, Vendor, utcnow,
 )
 
+CLEAR = object()           # marks a field to empty on an existing record
+CLEAR_TEXT = "[clear]"    # what the user types in a cell to empty it
+XLSX_MAGIC = b"PK\x03\x04"
+
 TEMPLATE_DIR = Path(__file__).parent / "import_templates"
 
 # kind -> (label, required columns, optional columns, key description)
@@ -33,31 +38,39 @@ SPECS = {
     "vendors": {
         "label": "Vendors",
         "required": ["company_name"],
-        "optional": ["contact_name", "phone", "email", "license_number", "license_expires",
+        "optional": ["id", "contact_name", "phone", "email", "license_number", "license_expires",
                      "insurance_expires", "w9_on_file", "status"],
-        "matches": "company name (not case sensitive)",
+        "matches": "record ID, or company name (not case sensitive)",
     },
     "assets": {
         "label": "Assets",
         "required": ["name", "asset_type"],
-        "optional": ["make", "model", "serial_number", "install_date", "warranty_expires",
+        "optional": ["id", "make", "model", "serial_number", "install_date", "warranty_expires",
                      "expected_life_years", "certificate_expires", "inspection_due", "building",
                      "floor", "unit_number", "location", "parent_asset", "active"],
-        "matches": "asset name in the same place",
+        "matches": "record ID, or asset name in the same place",
     },
     "pm_schedules": {
         "label": "PM schedules",
         "required": ["name", "interval_count", "interval_unit", "next_due_date"],
-        "optional": ["description", "asset", "location", "unit_number", "floor", "building",
+        "optional": ["id", "description", "asset", "location", "unit_number", "floor", "building",
                      "priority", "season", "custom_months", "active"],
-        "matches": "schedule name for the same asset",
+        "matches": "record ID, or schedule name for the same asset",
     },
     "parts": {
         "label": "Parts",
         "required": ["name"],
-        "optional": ["item_number", "description", "minimum_quantity", "active"],
-        "matches": "part number (or name, when no part number)",
+        "optional": ["id", "item_number", "description", "minimum_quantity", "active"],
+        "matches": "record ID, or part number (or name, when no part number)",
     },
+}
+
+CLEARABLE = {
+    "vendors": ["contact_name", "phone", "email", "license_number", "license_expires", "insurance_expires"],
+    "assets": ["make", "model", "serial_number", "install_date", "warranty_expires",
+               "expected_life_years", "certificate_expires", "inspection_due"],
+    "pm_schedules": ["description", "custom_months"],
+    "parts": ["item_number", "description", "minimum_quantity"],
 }
 
 YES_VALUES = {"yes", "y", "true", "1"}
@@ -103,6 +116,8 @@ def template_text(kind: str) -> str:
 
 
 # Plain-language guide to each column: what it means, what to type, and an example.
+ID_GUIDE = ("Record ID", "Filled in automatically when you export. Keep it to update that exact record, "
+            "even if you change its name. Leave it blank to add a new record.", "3f2a9c1e-7b44-4d0a-9e51-2c8f0b6a7d10")
 COLUMN_GUIDE = {
     "vendors": {
         "company_name": ("Company name", "The company's name as people will know it.", "Riverside Plumbing Co."),
@@ -162,7 +177,7 @@ COLUMN_GUIDE = {
 def column_help(kind: str) -> list[dict]:
     """Every column the user can fill in, in plain words, for the template page."""
     spec = SPECS[kind]
-    guide = COLUMN_GUIDE[kind]
+    guide = dict(COLUMN_GUIDE[kind], id=ID_GUIDE)
     out = []
     for col in spec["required"] + spec["optional"]:
         label, what, example = guide[col]
@@ -193,22 +208,57 @@ def summary_sentence(report: Report) -> str:
 
 # ---- Reading the file -----------------------------------------------------------------------
 
+def _xlsx_text(value) -> str:
+    """One Excel cell as plain text, the same way a CSV cell would look."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, dt.datetime):
+        return value.date().isoformat()
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def read_table(raw: bytes) -> tuple[list[list[str]] | None, str | None]:
+    """Returns (rows of text cells, None), or (None, message) when the file cannot be opened.
+    Accepts CSV (UTF-8) and Excel (.xlsx). In Excel, the sheet called 'Records' is used if present."""
+    if raw[:4] == XLSX_MAGIC:
+        from openpyxl import load_workbook
+        try:
+            wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        except Exception:
+            return None, "This Excel file could not be opened. Save it again as .xlsx, or use a CSV file instead."
+        sheet = wb["Records"] if "Records" in wb.sheetnames else wb.worksheets[0]
+        table = [[_xlsx_text(v) for v in row] for row in sheet.iter_rows(values_only=True)]
+        wb.close()
+        return table, None
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None, ("This file could not be opened. In Excel, choose File > Save As and pick "
+                      "'CSV UTF-8 (Comma delimited)', or save it as .xlsx.")
+    return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text))], None
+
+
 def read_rows(raw: bytes, kind: str) -> tuple[list[str], list[tuple[int, dict]], list[str], bool, list[str]]:
     """Returns (headers, [(line_number, row_dict)], problems, fatal, warnings).
     fatal means the file cannot be read at all, so rows are not checked.
     warnings are shown to the user but never stop the import."""
     problems = []
     warnings = []
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return [], [], ["This file could not be opened. In Excel, choose File > Save As and pick "
-                        "'CSV UTF-8 (Comma delimited)'."], True, []
-    reader = csv.reader(io.StringIO(text))
-    try:
-        headers = [h.strip().lower() for h in next(reader)]
-    except StopIteration:
+    table, error = read_table(raw)
+    if error:
+        return [], [], [error], True, []
+    # Skip blank lines at the top, which are common in exported Excel files.
+    while table and not any(c for c in table[0]):
+        table.pop(0)
+    if not table:
         return [], [], ["This file is empty. Download the template, fill it in, and upload it again."], True, []
+    headers = [h.lower() for h in table[0]]
     spec = SPECS[kind]
     known = set(spec["required"]) | set(spec["optional"])
     fatal = False
@@ -220,11 +270,11 @@ def read_rows(raw: bytes, kind: str) -> tuple[list[str], list[tuple[int, dict]],
     unknown = [h for h in headers if h and h not in known]
     if unknown:
         warnings.append("These columns are not used and will be skipped: " + ", ".join(unknown) + ".")
-    if len(set(headers)) != len(headers):
+    if len(set(h for h in headers if h)) != len([h for h in headers if h]):
         problems.append("Two columns have the same name. Keep one of each.")
         fatal = True
     rows = []
-    for line, cells in enumerate(reader, start=2):
+    for line, cells in enumerate(table[1:], start=2):
         if not any(c.strip() for c in cells):
             continue  # blank line
         row = {h: (cells[i].strip() if i < len(cells) else "") for i, h in enumerate(headers) if h}
@@ -373,8 +423,25 @@ def check(session, kind: str, property_id: str, raw: bytes) -> Report:
                "pm_schedules": _check_pm, "parts": _check_part}[kind]
     seen: set[str] = set()
     for line, row in rows:
-        result = checker(session, property_id, row)
+        clears = [c for c in CLEARABLE[kind] if row.get(c, "").strip().lower() == CLEAR_TEXT]
+        checked = {k: ("" if v.strip().lower() == CLEAR_TEXT else v) for k, v in row.items()}
+        result = checker(session, property_id, checked)
         result.line = line
+        for col in clears:
+            result.values[col] = CLEAR
+        id_text = _cell(row, "id")
+        if id_text and not result.problems:
+            record = _record_by_id(session, kind, property_id, id_text)
+            if record is None:
+                result.problems.append("This ID does not belong to a record in this property. Export the "
+                                       "records again and use the ID from that file, or leave the ID blank "
+                                       "to add a new record.")
+                result.action = "error"
+            else:
+                result.action = "update"
+                result.existing_id = record.id
+        elif id_text and result.problems:
+            result.action = "error"
         key = _duplicate_key(kind, row)
         if key and key in seen:
             result.problems.append("This row repeats an earlier row in the file.")
@@ -385,7 +452,21 @@ def check(session, kind: str, property_id: str, raw: bytes) -> Report:
     return report
 
 
+def _record_by_id(session, kind: str, property_id: str, record_id: str):
+    """The existing record with this ID, if it belongs to the property. Otherwise None."""
+    if kind == "vendors":
+        vendor = session.get(Vendor, record_id)
+        if vendor is not None and any(p.id == property_id for p in vendor.properties):
+            return vendor
+        return None
+    model = {"assets": Asset, "pm_schedules": PMSchedule, "parts": InventoryItem}[kind]
+    record = session.get(model, record_id)
+    return record if record is not None and record.property_id == property_id else None
+
+
 def _duplicate_key(kind: str, row: dict) -> str | None:
+    if _cell(row, "id"):
+        return "id:" + _cell(row, "id")
     if kind == "vendors":
         return _cell(row, "company_name").lower() or None
     if kind == "parts":
@@ -602,11 +683,11 @@ def apply(session, report: Report) -> dict:
         raise ValueError("The file has problems. Fix them and check the file again before importing.")
     counts = {"create": 0, "update": 0}
     for row in report.rows:
-        values = {k: v for k, v in row.values.items() if v is not None}
         if row.action == "create":
             obj = _new_object(report.kind)
-            for key, value in values.items():
-                setattr(obj, key, value)
+            for key, value in row.values.items():
+                if value is not None and value is not CLEAR:
+                    setattr(obj, key, value)
             session.add(obj)
             session.flush()
             if report.kind == "vendors":
@@ -617,10 +698,13 @@ def apply(session, report: Report) -> dict:
             obj = session.get(_model_for(report.kind), row.existing_id)
             if obj is None:
                 continue
-            for key, value in values.items():
-                if key in ("property_id",):
+            for key, value in row.values.items():
+                if key == "property_id":
                     continue
-                setattr(obj, key, value)
+                if value is CLEAR:
+                    setattr(obj, key, None)
+                elif value is not None:
+                    setattr(obj, key, value)
         counts[row.action] += 1
     session.commit()
     return counts
@@ -638,3 +722,116 @@ def _new_object(kind: str):
     if kind == "pm_schedules":
         return PMSchedule()
     return InventoryItem(created_at=utcnow())
+
+
+# ---- Exporting current records (to edit and re-import) -------------------------------------------
+
+def _template_headers(kind: str) -> list[str]:
+    return read_rows(template_path(kind).read_bytes(), kind)[0]
+
+
+def export_table(session, kind: str, property_id: str) -> tuple[list[str], list[list]]:
+    """The records in one property, in the same columns as the template, with the record ID first.
+    Dates are returned as date objects; the file writers turn them into text."""
+    headers = ["id"] + _template_headers(kind)
+    rows: list[list] = []
+    yes_no = lambda flag: "yes" if flag else "no"  # noqa: E731
+
+    def name_of(model, record_id):
+        if not record_id:
+            return ""
+        obj = session.get(model, record_id)
+        return "" if obj is None else (obj.unit_number if model is Unit else obj.name)
+
+    if kind == "vendors":
+        vendors = session.scalars(select(Vendor).where(
+            Vendor.properties.any(Property.id == property_id)).order_by(Vendor.company_name)).all()
+        for v in vendors:
+            rows.append([v.id, v.company_name, v.contact_name or "", v.phone or "", v.email or "",
+                         v.license_number or "", v.license_expires, v.insurance_expires,
+                         yes_no(v.w9_on_file), v.status])
+    elif kind == "assets":
+        assets = session.scalars(select(Asset).where(Asset.property_id == property_id)
+                                 .order_by(Asset.name)).all()
+        for a in assets:
+            asset_type = session.get(LookupValue, a.asset_type_id)
+            parent = session.get(Asset, a.parent_asset_id) if a.parent_asset_id else None
+            rows.append([a.id, a.name, asset_type.value if asset_type else "",
+                         a.make or "", a.model or "", a.serial_number or "",
+                         a.install_date, a.warranty_expires, a.expected_life_years,
+                         a.certificate_expires, a.inspection_due,
+                         name_of(Building, a.building_id), name_of(Floor, a.floor_id),
+                         name_of(Unit, a.unit_id), name_of(Location, a.location_id),
+                         parent.name if parent else "", yes_no(a.active)])
+    elif kind == "pm_schedules":
+        schedules = session.scalars(select(PMSchedule).where(PMSchedule.property_id == property_id)
+                                    .order_by(PMSchedule.name)).all()
+        for p in schedules:
+            asset = session.get(Asset, p.asset_id) if p.asset_id else None
+            rows.append([p.id, p.name, p.description or "", asset.name if asset else "",
+                         name_of(Location, p.location_id), name_of(Unit, p.unit_id),
+                         name_of(Floor, p.floor_id), name_of(Building, p.building_id),
+                         p.priority, p.interval_count, p.interval_unit, p.next_due_date,
+                         p.season, p.custom_months or "", yes_no(p.active)])
+    elif kind == "parts":
+        items = session.scalars(select(InventoryItem).where(InventoryItem.property_id == property_id)
+                                .order_by(InventoryItem.name)).all()
+        for i in items:
+            rows.append([i.id, i.name, i.item_number or "", i.description or "",
+                         i.minimum_quantity if i.minimum_quantity is not None else "", yes_no(i.active)])
+    return headers, rows
+
+
+def _csv_text(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    return str(value)
+
+
+def build_csv(headers: list[str], rows: list[list]) -> bytes:
+    """A CSV file Excel opens correctly (UTF-8 with a byte-order mark)."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow([_csv_text(v) for v in row])
+    return out.getvalue().encode("utf-8-sig")
+
+
+def build_xlsx(kind: str, headers: list[str], rows: list[list]) -> bytes:
+    """An Excel workbook: a 'Records' sheet to edit, and a 'How to fill this in' sheet."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    sheet = wb.active
+    sheet.title = "Records"
+    sheet.append(headers)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="4B5721")
+    for row in rows:
+        sheet.append(list(row))
+    for row in sheet.iter_rows(min_row=2):
+        for cell in row:
+            if isinstance(cell.value, dt.date):
+                cell.number_format = "yyyy-mm-dd"
+    sheet.freeze_panes = "B2"
+    for idx, header in enumerate(headers, start=1):
+        width = max([len(header)] + [len(_csv_text(r[idx - 1])) for r in rows if idx - 1 < len(r)])
+        sheet.column_dimensions[sheet.cell(row=1, column=idx).column_letter].width = min(max(width + 2, 10), 48)
+
+    guide = wb.create_sheet("How to fill this in")
+    guide.append(["Column", "What to put in it", "Example", "Required?"])
+    for c in column_help(kind):
+        guide.append([c["label"], c["what"], c["example"], "Yes" if c["required"] else "No"])
+    guide.append([])
+    guide.append(["Tip", "To clear a value on an existing record, type [clear] in that cell. "
+                         "A blank cell leaves the value as it is.", "", ""])
+    guide.column_dimensions["A"].width = 26
+    guide.column_dimensions["B"].width = 70
+    guide.column_dimensions["C"].width = 30
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

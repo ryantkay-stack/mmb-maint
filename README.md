@@ -1,4 +1,4 @@
-# Maj Management CMMS Alpha 1.03
+# Maj Management CMMS Alpha 1.04
 
 Maintenance management for the pilot building: properties, buildings, floors, units, rooms, equipment, work orders, preventive maintenance, requests from tenants and staff, time and costs, vendors, photos, and documents.
 
@@ -7,7 +7,8 @@ This is a proof of concept. It runs on one computer. People sign in with a passw
 See `CHANGELOG.md` for what's in this release and what isn't.
 
 **Contents**
-- Part 1: Clean install of 1.03 on Windows 11
+- Part 1: Clean install of 1.04 on Windows 11
+- Upgrade from 1.03 to 1.04 (keeps your data, no reinstall)
 - Upgrade from 1.02 to 1.03 (keeps your data, no reinstall)
 - Upgrade from 1.01 to 1.02 (keeps your data, no reinstall)
 - Uninstall the current version (before a clean install)
@@ -137,6 +138,24 @@ Use this before a clean install, or whenever you want the laptop to have no Maj 
 Now follow **Part 1** above.
 
 ---
+
+## Upgrade from 1.03 to 1.04 (keep your data, no reinstall)
+
+You don't need to uninstall. Your records, photos and sign-ins are kept in `%LOCALAPPDATA%\MMB Maint`, separate from the program. Upgrading means replacing the program file and starting it.
+
+1. **Back up.** Close the program, then copy the whole `%LOCALAPPDATA%\MMB Maint` folder to a safe place.
+2. **Close the program.** Close its window, and if it's still running, end it in Task Manager as described in **Uninstall the current version**.
+3. **Build the new program.** Unzip **Maj Management CMMS Alpha 1.04.zip** to a new folder and run `windows\build_windows.bat` as in Part 1. It makes `dist\Maj-Management-CMMS-Alpha-1.04.exe`.
+4. **Start it.** Double-click the new file. Version 1.04 changes no database tables.
+
+New in 1.04:
+- **Export to edit.** Managers and administrators can export the current vendors, assets, PM schedules or parts for a property, as CSV or Excel (.xlsx). Excel files include a "How to fill this in" sheet.
+- **Re-import by ID.** Each exported row has an `id` column. Change anything in the spreadsheet and import it again: records are updated by ID, so renamed records are updated, not copied. A row with a blank ID is added as a new record.
+- **Clearing a value.** A blank cell keeps the current value. To empty a field on an existing record, type `[clear]` in that cell.
+- Excel (.xlsx) files can be imported as well as CSV files.
+- No database changes from 1.03.
+
+If something goes wrong, close the program and copy the backup folder back over `%LOCALAPPDATA%\MMB Maint`. Then run the 1.03 program file.
 
 ## Upgrade from 1.02 to 1.03 (keep your data, no reinstall)
 
