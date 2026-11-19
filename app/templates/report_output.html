@@ -1,0 +1,12 @@
+{% from "_report_parts.html" import output_table %}
+{# The report as it shows on screen. Used by the run page and by the live preview. #}
+<p class="muted">{{ result.row_count }} row{{ '' if result.row_count == 1 else 's' }}{% if result.answers_text %} · {{ result.answers_text|join(' · ') }}{% endif %}</p>
+{% for w in result.warnings %}<div class="flash error">{{ w }}</div>{% endfor %}
+{{ output_table(result) }}
+{% if result.chart %}
+  <section class="card report-chart">
+    <h2>Chart</h2>
+    <div class="chart-box"><canvas id="report-chart" aria-label="{{ result.chart.name }} by group" role="img"></canvas></div>
+    <script type="application/json" id="chart-data">{{ result.chart|tojson }}</script>
+  </section>
+{% endif %}

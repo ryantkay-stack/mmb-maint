@@ -323,3 +323,50 @@ fieldset.months .check { font-weight: normal; }
 .importlist { list-style: none; padding: 0; margin: 0; }
 .importlist li { padding: 12px 0; border-bottom: 1px solid #dae2e6; }
 .row-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Report builder: lists, drop areas and the live preview */
+.builder-layout { align-items: start; }
+.builder-preview { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.builder .card { margin-bottom: 14px; }
+.item-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
+.item-list .item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 1px solid #d9dee3; border-radius: 6px; background: #fff; }
+.item-body { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.item-body select, .item-body input { width: auto; max-width: 100%; }
+.item-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-controls .button { padding: 4px 10px; }
+.draggable { cursor: grab; }
+.drop-zone { min-height: 96px; border: 2px dashed #b8c0c8; border-radius: 6px; padding: 8px; background: #fafbfc; }
+.drop-zone .empty-drop { border: none; background: none; }
+.sortable-ghost { opacity: 0.5; }
+.stack-label { font-weight: 600; font-size: 13px; margin-top: 4px; }
+.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; }
+.question-form .question { margin-bottom: 12px; }
+.question-form .question label { display: block; font-weight: 600; margin-bottom: 4px; }
+.checklist { border: 1px solid #d9dee3; border-radius: 6px; padding: 8px 10px; }
+.checklist label { display: block; font-weight: normal; }
+.required { color: #8a1c13; font-weight: normal; font-size: 13px; }
+.report-table td, .report-table th { white-space: nowrap; }
+.report-table .report-group th { background: #eef2e6; text-align: left; }
+.report-table .report-group.level-1 th { padding-left: 24px; }
+.report-table .report-group.level-2 th { padding-left: 40px; }
+.report-table .report-subtotal td { font-weight: 600; background: #f5f7f3; }
+.report-grand { margin-top: 14px; }
+.report-grand dl { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; }
+.report-grand dt { font-size: 13px; color: #6b7785; }
+.report-grand dd { margin: 0; font-size: 18px; font-weight: 600; }
+.chart-box { position: relative; max-width: 720px; height: 340px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 800px) {
+  .builder-layout { display: block; }
+  .builder-preview { position: static; max-height: none; margin-top: 14px; }
+}
+
+@media print {
+  .topbar, .sidenav, .row-links, .toolbar form, .builder, .flash, .question-form, .actas, footer, .app-footer { display: none !important; }
+  main, .content, body { margin: 0 !important; padding: 0 !important; }
+  .table-wrap { overflow: visible !important; }
+  .report-table th, .report-table td { font-size: 11px; padding: 3px 5px; }
+  .report-group, .report-subtotal { break-inside: avoid; }
+  .report-chart { break-inside: avoid; }
+}

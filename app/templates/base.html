@@ -128,6 +128,7 @@
         <li><a href="{{ url_for('main.vendors') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.vendors' }}>{{ navicon('vendors') }}Vendors</a></li>
       {% endif %}
       <li><a href="{{ url_for('main.scan') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.scan' }}>{{ navicon('scan') }}Scan Barcode</a></li>
+      <li><a href="{{ url_for('reports.index') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint and request.endpoint.startswith('reports.') }}>{{ navicon('reports') }}Report builder</a></li>
 
       {% if g.user and g.user.role in ('Administrator', 'Manager') %}
       <li class="navgroup">

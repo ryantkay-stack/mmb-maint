@@ -92,6 +92,8 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(bp)
     from .import_routes import bp_import
     app.register_blueprint(bp_import)
+    from .report_routes import bp_reports
+    app.register_blueprint(bp_reports)
 
     @app.context_processor
     def inject_globals():

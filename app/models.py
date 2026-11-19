@@ -698,3 +698,42 @@ class ListView(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     list_key: Mapped[str] = mapped_column(String(40))
     columns: Mapped[str] = mapped_column(Text)  # JSON list of shown column keys
+
+
+# ---- Report builder (Release A) ------------------------------------------------------------------
+
+class SavedReport(Base):
+    """A report definition: its source, columns, groups, totals, filters and questions, as JSON.
+    Anyone signed in can run and copy a report. Only its owner can change or delete it."""
+    __tablename__ = "saved_reports"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    definition: Mapped[str] = mapped_column(Text)  # JSON, checked by app/reports/engine.py before saving
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    owner: Mapped["User"] = relationship(foreign_keys=[owner_id])
+
+
+class ReportFormula(Base):
+    """A named formula shared by every report (for example "On time"). Managers and administrators
+    change it in one place; each report that uses it picks up the change the next time it runs."""
+    __tablename__ = "report_formulas"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    expression: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(String(300))
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    updated_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ReportAnswer(Base):
+    """One person's last answers to a report's questions, so they are filled in next time."""
+    __tablename__ = "report_answers"
+    __table_args__ = (UniqueConstraint("user_id", "report_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    report_id: Mapped[str] = mapped_column(ForeignKey("saved_reports.id"), index=True)
+    answers: Mapped[str] = mapped_column(Text)  # JSON
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

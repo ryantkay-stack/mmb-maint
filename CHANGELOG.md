@@ -1,5 +1,16 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.05
+
+- New report builder (Reports in the side menu, under Report builder). Anyone signed in can build, run, copy, print and export reports. Only the owner can change or delete a report.
+- Sources: work orders, assets and PM compliance. Cost fields are shown to managers and administrators only.
+- Layout: columns, up to three group levels with totals, sort within groups, filters, "show only groups where" conditions, and one chart (bar, line or pie). Drag fields into place, or use the buttons.
+- Questions asked when a report runs: text, number, yes or no, date, date range (with quick choices such as Last 30 days, computed from the day the report runs), and pick one or several from a list. Each person's last answers are kept for them unless a question always asks.
+- Formulas: an expression language written for the app (fields, arithmetic, comparisons, if, dates and text functions). Shared formulas such as "On time" are kept in one list; managers and administrators change them there, and every report that uses them picks up the change.
+- Output: on screen, Excel (with a chart-data sheet), CSV (detail rows), and print or save as PDF from the browser.
+- Limits: 20,000 rows on screen, 100,000 in exports, and a 20-second cutoff with a plain message.
+- New tables for saved reports, remembered answers and shared formulas, created on first start. No changes to existing data.
+
 ## Maj Management CMMS Alpha 1.04
 
 - Export current vendors, assets, PM schedules or parts for a property, as CSV or Excel (.xlsx). Excel exports include a "How to fill this in" sheet.

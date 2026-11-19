@@ -1,0 +1,80 @@
+{# Shared pieces of the report builder: the question form and the output table. #}
+
+{% macro question_input(p, answer, options) -%}
+  {% set n = p.name %}
+  {% if p.type == 'text' %}
+    <input id="p_{{ n }}" name="p_{{ n }}" value="{{ (answer.value or '') }}" {% if p.required %}required{% endif %}>
+  {% elif p.type == 'number' %}
+    <input id="p_{{ n }}" name="p_{{ n }}" inputmode="decimal" value="{{ (answer.value or '') }}" {% if p.min is not none %}data-min="{{ p.min }}"{% endif %} {% if p.max is not none %}data-max="{{ p.max }}"{% endif %} {% if p.required %}required{% endif %}>
+  {% elif p.type == 'yes_no' %}
+    <select id="p_{{ n }}" name="p_{{ n }}">
+      <option value="" {% if not answer.value %}selected{% endif %}>Either</option>
+      <option value="yes" {% if answer.value in ['yes', True] %}selected{% endif %}>Yes</option>
+      <option value="no" {% if answer.value == 'no' or answer.value == False %}selected{% endif %}>No</option>
+    </select>
+  {% elif p.type == 'date' %}
+    <input type="date" id="p_{{ n }}" name="p_{{ n }}" value="{{ (answer.value or '') }}" {% if p.required %}required{% endif %}>
+  {% elif p.type == 'date_range' %}
+    <div class="row">
+      <div>
+        <label for="p_{{ n }}_quick">Quick choice</label>
+        <select id="p_{{ n }}_quick" name="p_{{ n }}_quick" data-quick-for="{{ n }}">
+          {% for key, label in quick_ranges %}
+            <option value="{{ key }}" {% if answer.quick == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="p_{{ n }}_start">From</label>
+        <input type="date" id="p_{{ n }}_start" name="p_{{ n }}_start" value="{{ answer.start or '' }}">
+      </div>
+      <div>
+        <label for="p_{{ n }}_end">To</label>
+        <input type="date" id="p_{{ n }}_end" name="p_{{ n }}_end" value="{{ answer.end or '' }}">
+      </div>
+    </div>
+  {% elif p.type == 'pick_one' %}
+    <select id="p_{{ n }}" name="p_{{ n }}" {% if p.required %}required{% endif %}>
+      <option value="">Any</option>
+      {% for o in options %}<option value="{{ o }}" {% if answer.value == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+    </select>
+  {% elif p.type == 'pick_many' %}
+    <fieldset class="checklist">
+      <legend>{{ p.label }}</legend>
+      {% for o in options %}
+        <label><input type="checkbox" name="p_{{ n }}" value="{{ o }}" {% if o in (answer['values'] or []) %}checked{% endif %}> {{ o }}</label>
+      {% else %}<span class="muted">No choices yet.</span>{% endfor %}
+    </fieldset>
+  {% endif %}
+{%- endmacro %}
+
+{% macro output_table(result) -%}
+  {% if result.columns %}
+  <div class="table-wrap">
+    <table class="report-table">
+      <thead><tr>{% for c in result.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for line in result.lines %}
+        {% if line.kind == 'header' %}
+          <tr class="report-group level-{{ line.level }}"><th colspan="{{ result.columns|length }}" scope="rowgroup">{{ line.label }}</th></tr>
+        {% elif line.kind == 'detail' %}
+          <tr>{% for cell in line.cells %}<td>{{ cell if cell is not none else '' }}</td>{% endfor %}</tr>
+        {% elif line.kind == 'footer' %}
+          <tr class="report-subtotal level-{{ line.level }}"><td colspan="{{ result.columns|length }}">
+            {{ line.label }}: {% for t in line.totals %}{{ t.label }} {{ t.value }}{% if not loop.last %} · {% endif %}{% endfor %}
+          </td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No columns are shown, so only the totals appear.</p>
+  {% endif %}
+  {% if result.grand %}
+    <div class="report-grand">
+      <h2>Grand total</h2>
+      <dl>{% for t in result.grand %}<div><dt>{{ t.label }}</dt><dd>{{ t.value }}</dd></div>{% endfor %}</dl>
+    </div>
+  {% endif %}
+{%- endmacro %}

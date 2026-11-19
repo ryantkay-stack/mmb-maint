@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Reports</h1>
+    <div class="muted">Build a report from work orders, assets or PM compliance. Anyone signed in can build and run reports, and
+      see only what they can already see in the app.</div>
+  </div>
+  <div class="row-links">
+    <a class="button" href="{{ url_for('reports.new_report', source='work_orders') }}">New work order report</a>
+    <a class="button secondary" href="{{ url_for('reports.new_report', source='assets') }}">New asset report</a>
+    <a class="button secondary" href="{{ url_for('reports.new_report', source='pm_compliance') }}">New PM compliance report</a>
+    <a class="button secondary" href="{{ url_for('reports.formulas_page') }}">Shared formulas</a>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Saved reports</h2>
+  {% if reports %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Name</th><th scope="col">Data</th><th scope="col">Made by</th><th scope="col">Last changed</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+      {% for r in reports %}
+        {% set d = r.definition|fromjson %}
+        <tr>
+          <td><a href="{{ url_for('reports.run_report', report_id=r.id) }}">{{ r.name }}</a></td>
+          <td>{{ sources[d.source].label if d.source in sources else '' }}</td>
+          <td>{{ r.owner.display_name if r.owner else '' }}</td>
+          <td>{{ r.updated_at.strftime('%b %d, %Y') }}</td>
+          <td class="row-links">
+            {% if r.owner_id == me_id %}
+              <a href="{{ url_for('reports.edit_report', report_id=r.id) }}">Change</a>
+              <form method="post" action="{{ url_for('reports.delete_report', report_id=r.id) }}" onsubmit="return confirm('Delete this report?')"><button class="button secondary">Delete</button></form>
+            {% endif %}
+            <form method="post" action="{{ url_for('reports.copy_report', report_id=r.id) }}"><button class="button secondary">Copy</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No reports yet. Start with one of the buttons above.</p>
+  {% endif %}
+</section>
+{% endblock %}

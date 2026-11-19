@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_report_parts.html" import question_input %}
+{% block title %}{{ report.name if report else 'Report' }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ report.name if report else 'Report' }}</h1>
+    <div class="muted">{{ definition.source|replace('_', ' ')|capitalize }} · made by {{ owner }}
+      · <a href="{{ url_for('reports.index') }}">All reports</a>
+      {% if report and report.owner_id == g.user.id %} · <a href="{{ url_for('reports.edit_report', report_id=report.id) }}">Change this report</a>{% endif %}</div>
+  </div>
+  {% if result %}
+  <div class="row-links">
+    <a class="button secondary" href="{{ url_for('reports.export_report', report_id=report.id, fmt='csv') }}{% if export_query %}&amp;{{ export_query }}{% endif %}">Download CSV</a>
+    <a class="button secondary" href="{{ url_for('reports.export_report', report_id=report.id, fmt='xlsx') }}{% if export_query %}&amp;{{ export_query }}{% endif %}">Download Excel</a>
+    <button type="button" class="button secondary" onclick="window.print()">Print or save as PDF</button>
+  </div>
+  {% endif %}
+</div>
+
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+
+{% if prompt %}
+<section class="card">
+  <h2>Answer these questions to run the report</h2>
+  <form method="get" action="{{ url_for('reports.run_report', report_id=report.id) }}" class="question-form">
+    <input type="hidden" name="run" value="1">
+    {% for p in definition.parameters %}
+      <div class="question">
+        <label for="p_{{ p.name }}">{{ p.label }}{% if p.required %} <span class="required">(required)</span>{% endif %}</label>
+        {{ question_input(p, answers[p.name] or {}, options.get(p.name, [])) }}
+      </div>
+    {% endfor %}
+    <p><button type="submit" class="button">Run report</button></p>
+  </form>
+</section>
+{% elif result %}
+  {% if definition.parameters %}
+  <p class="muted">Answers used: {{ result.answers_text|join(' · ') if result.answers_text else 'none' }}
+    · <a href="{{ url_for('reports.run_report', report_id=report.id) }}">Change answers</a></p>
+  {% endif %}
+  {% include "report_output.html" %}
+{% endif %}
+
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='report_chart.js') }}"></script>
+{% endblock %}

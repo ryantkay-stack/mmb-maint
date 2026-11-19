@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Change report' if report else 'New report' }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ 'Change report' if report else 'New report' }}</h1>
+    <div class="muted">Choose fields for columns, groups and totals. Drag a field into a list, or use its buttons. The preview on the right
+      updates as you go. <a href="{{ url_for('reports.index') }}">Back to reports</a></div>
+  </div>
+</div>
+
+{% if errors %}
+<div class="flash error" role="alert">
+  <strong>The report needs changes before it can be saved:</strong>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form id="builder-form" method="post" action="{{ url_for('reports.save_report') }}" class="builder">
+  <input type="hidden" name="report_id" value="{{ report.id if report else '' }}">
+  <input type="hidden" name="definition" id="definition-field" value="">
+
+  <div class="two builder-layout">
+    <div class="builder-build">
+      <section class="card">
+        <h2>Report</h2>
+        <div class="row">
+          <div>
+            <label for="report-name">Name</label>
+            <input id="report-name" name="name" value="{{ report_name }}" required maxlength="120">
+          </div>
+          <div>
+            <label for="source">Data</label>
+            {% if report %}
+              <input id="source" value="{{ sources|selectattr('key','equalto', definition.source)|map(attribute='label')|first }}" disabled>
+              <input type="hidden" id="source-hidden" value="{{ definition.source }}">
+            {% else %}
+              <select id="source" onchange="window.location='{{ url_for('reports.new_report') }}?source=' + this.value">
+                {% for s in sources %}<option value="{{ s.key }}" {% if s.key == definition.source %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
+              </select>
+            {% endif %}
+          </div>
+        </div>
+        <label class="inline"><input type="checkbox" id="remember" {% if definition.remember_answers %}checked{% endif %}> Remember each person's last answers to the questions</label>
+      </section>
+
+      <section class="card">
+        <h2>Fields</h2>
+        <p class="muted">Drag a field into Columns, or press Add column. Cost fields appear only to managers and administrators.</p>
+        <ul id="palette" class="item-list" aria-label="Fields you can use"></ul>
+        <h3>Shared formulas</h3>
+        <ul id="palette-formulas" class="item-list" aria-label="Shared formulas"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Columns</h2>
+        <p class="muted">The order here is the order on the report. Drag to reorder, or use Up and Down.</p>
+        <ol id="columns" class="item-list drop-zone" aria-label="Columns"></ol>
+      </section>
+
+      <section class="card">
+        <h2>Groups <span class="muted">(up to {{ limits.groups }})</span></h2>
+        <p class="muted">Each group gets a header, and its own totals.</p>
+        <ol id="groups" class="item-list"></ol>
+        <div class="row-links"><select id="group-add" aria-label="Field to group by"></select><button type="button" class="button secondary" data-action="add-group">Add group</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Totals</h2>
+        <ol id="totals" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-total">Add total</button></div>
+        <h3>Show only groups where</h3>
+        <p class="muted">Hides groups that do not meet a condition on one of their totals. Grand totals still include every row.</p>
+        <ol id="having" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-having">Add condition</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Sort within groups</h2>
+        <ol id="sort" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-sort">Add sort</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Filters</h2>
+        <p class="muted">Only rows that match every filter appear.</p>
+        <ol id="filters" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-filter">Add filter</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Questions asked when the report runs</h2>
+        <p class="muted">For example, a date range or a property. Each question is used by a filter.</p>
+        <ol id="params" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-param">Add question</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Formulas <span class="muted">(this report only; up to {{ limits.formulas }})</span></h2>
+        <p class="muted">Write a rule using fields and functions. Example: <code>if(status = "Completed" and completed_date &lt;= due_date, 1, 0)</code>.
+          For a rule shared by all reports, use <a href="{{ url_for('reports.formulas_page') }}">Shared formulas</a>.</p>
+        <ol id="own-formulas" class="item-list"></ol>
+        <div class="row-links"><button type="button" class="button secondary" data-action="add-formula">Add formula</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Chart</h2>
+        <div class="row">
+          <div><label for="chart-type">Type</label>
+            <select id="chart-type"><option value="">No chart</option><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option></select></div>
+          <div><label for="chart-total">Total to show</label><select id="chart-total"></select></div>
+        </div>
+        <p class="muted">A chart uses the first group level and the total you choose.</p>
+      </section>
+
+      <p class="row-links">
+        <button type="button" class="button secondary" id="preview-now">Update preview</button>
+        <button type="submit" class="button">Save report</button>
+        <a href="{{ url_for('reports.index') }}">Cancel</a>
+      </p>
+    </div>
+
+    <aside class="builder-preview card" aria-live="polite">
+      <h2>Preview</h2>
+      <div id="preview-errors" class="flash error" hidden></div>
+      <div id="preview-status" class="muted">Start by adding a column or a total.</div>
+      <div id="preview-body"></div>
+    </aside>
+  </div>
+</form>
+
+<script type="application/json" id="builder-data">{{ {
+  "definition": definition,
+  "fields": fields_json,
+  "hidden": hidden_json,
+  "library": library,
+  "sources": sources,
+  "paramTypes": param_types,
+  "quick": quick_ranges,
+  "limits": limits,
+  "previewUrl": url_for('reports.preview'),
+  "canEditFormulas": can_edit_formulas
+}|tojson }}</script>
+<script src="{{ url_for('static', filename='vendor/Sortable.min.js') }}"></script>
+<script src="{{ url_for('static', filename='report_builder.js') }}"></script>
+{% endblock %}

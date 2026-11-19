@@ -207,6 +207,11 @@ def property_code_for(session: Session, requested: str | None, name: str, exclud
     return code
 
 
+def can_see_cost_fields(user: User | None) -> bool:
+    """Costs are for administrators and managers, as on the Costs page."""
+    return user is not None and user.role in ("Administrator", "Manager")
+
+
 def visible_property_ids(user: User) -> list[str] | None:
     """None means every property (administrators)."""
     if user.role == "Administrator":

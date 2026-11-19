@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Shared formulas{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Shared formulas</h1>
+    <div class="muted">A shared formula, such as "On time", is written once here and used by every report that names it.
+      Change it here and every report that uses it shows the new rule the next time it runs.
+      <a href="{{ url_for('reports.index') }}">Back to reports</a></div>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Formulas in use</h2>
+  {% if formulas %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Name</th><th scope="col">Rule</th><th scope="col">What it means</th><th scope="col">Last changed</th></tr></thead>
+      <tbody>
+      {% for f in formulas %}
+        <tr>
+          <td><strong>{{ f.name }}</strong></td>
+          <td><code>{{ f.expression }}</code></td>
+          <td>{{ f.description or '' }}</td>
+          <td>{{ f.updated_at.strftime('%b %d, %Y') }}</td>
+        </tr>
+        {% if can_edit %}
+        <tr><td colspan="4">
+          <details><summary>Change or remove '{{ f.name }}'</summary>
+            <form method="post" action="{{ url_for('reports.update_formula', formula_id=f.id) }}" class="stack">
+              <label for="ex-{{ f.id }}">Rule</label>
+              <textarea id="ex-{{ f.id }}" name="expression" rows="2" required>{{ f.expression }}</textarea>
+              <label for="ds-{{ f.id }}">What it means</label>
+              <input id="ds-{{ f.id }}" name="description" value="{{ f.description or '' }}">
+              <p><button class="button">Save change</button></p>
+            </form>
+            <form method="post" action="{{ url_for('reports.delete_formula', formula_id=f.id) }}" onsubmit="return confirm('Remove this formula? Reports that use it will show an error until it is fixed.')">
+              <button class="button secondary">Remove '{{ f.name }}'</button>
+            </form>
+          </details>
+        </td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No shared formulas yet.</p>
+  {% endif %}
+</section>
+
+{% if can_edit %}
+<section class="card">
+  <h2>Add a shared formula</h2>
+  <form method="post" action="{{ url_for('reports.add_formula') }}" class="stack">
+    <label for="new-name">Name (used inside reports, for example on_time)</label>
+    <input id="new-name" name="name" pattern="[a-z][a-z0-9_]{0,39}" required>
+    <label for="new-expr">Rule</label>
+    <textarea id="new-expr" name="expression" rows="2" required placeholder="if(is_on_time = true, 1, 0)"></textarea>
+    <label for="new-desc">What it means, in plain words</label>
+    <input id="new-desc" name="description" placeholder="Completed on or before the due date">
+    <p><button class="button">Save formula</button></p>
+  </form>
+  <p class="muted">Fields you can use: {{ fields|join(', ') }}. Functions: if, and, or, coalesce, round, min, max, abs, days_between, add_days, year, month, text, upper, lower, left, right, contains.</p>
+</section>
+{% endif %}
+{% endblock %}
