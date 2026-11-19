@@ -1,0 +1,431 @@
+{# Grey line icons for the side menu. Decorative only: the text beside each icon is the label. #}
+{% macro navicon(name) -%}
+{% set paths = {
+  'dashboard': '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  'requests': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  'review': '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 13l2 2 4-4"/>',
+  'workorders': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  'locations': '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  'assets': '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  'units': '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  'inventory': '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>',
+  'pm': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  'checklists': '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
+  'vendors': '<rect x="1" y="3" width="15" height="13"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+  'scan': '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M11 8v8M15 8v8"/>',
+  'reports': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  'costs': '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.5 6 4.3 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3-1.6"/><path d="M12 6v2M12 16v2"/>',
+  'charges': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+  'times': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'admin': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  'users': '<circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/>',
+  'archive': '<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>',
+  'business': '<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>',
+  'audit': '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+   'more': '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+ 'search': '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+ 'lists': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+} %}
+<svg class="navicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ paths[name]|safe }}</svg>
+{%- endmacro %}
+
+{# Previous / next for a paginated list. page is a routes.Page. #}
+{% macro pager(page) -%}
+{% if page and page.total %}
+<nav class="pager" aria-label="Pages">
+  <span class="muted small">Showing {{ page.start }}–{{ page.end }} of {{ page.total }}</span>
+  {% if page.pages > 1 %}
+    {% if page.prev_url %}<a class="button secondary small" href="{{ page.prev_url }}">‹ Previous</a>{% endif %}
+    <span class="small">Page {{ page.number }} of {{ page.pages }}</span>
+    {% if page.next_url %}<a class="button secondary small" href="{{ page.next_url }}">Next ›</a>{% endif %}
+  {% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{# Shared display helpers #}
+
+{# Where a work order or asset is, most specific first: room, unit, floor, building, property. #}
+{% macro wo_where(wo) -%}
+  {{ [
+       wo.location.name if wo.location else none,
+       ('Unit ' ~ wo.unit.unit_number) if wo.unit else none,
+       wo.floor.name if (wo.floor and not wo.unit and not wo.location) else none,
+       wo.building.name if (wo.building and not wo.floor) else none,
+       wo.asset.name if (wo.asset and not wo.location and not wo.unit) else none
+     ] | select | join(' · ') or (wo.prop.name if wo.prop else '') }}
+{%- endmacro %}
+
+{# Breadcrumb from services.location_path: list of (label, kind, id) #}
+{% macro crumbs(path) -%}
+  <nav class="crumbs" aria-label="Location">
+    <a href="{{ url_for('main.hierarchy') }}">Locations</a>
+    {% for label, kind, id in path %}
+      <span class="sep">›</span>
+      {% if kind == 'property' %}
+        <a href="{{ url_for('main.hierarchy') }}?property={{ id }}">{{ label }}</a>
+      {% elif kind == 'building' %}
+        <a href="{{ url_for('main.building_detail', building_id=id) }}">{{ label }}</a>
+      {% elif kind == 'floor' %}
+        <a href="{{ url_for('main.floor_detail', floor_id=id) }}">{{ label }}</a>
+      {% elif kind == 'unit' %}
+        <a href="{{ url_for('main.unit_detail', unit_id=id) }}">{{ label }}</a>
+      {% elif kind == 'location' %}
+        <a href="{{ url_for('main.room_detail', room_id=id) }}">{{ label }}</a>
+      {% else %}
+        <span>{{ label }}</span>
+      {% endif %}
+    {% endfor %}
+  </nav>
+{%- endmacro %}
+
+{# One dropdown for "where": scopes is services.scope_choices (value, label) list #}
+{% macro list_search(search, clear_url, placeholder) -%}
+<form method="get" action="{{ request.path }}" class="listsearch" role="search">
+  {% for key, value in request.args.items() if key not in ('q', 'page') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <input type="search" name="q" value="{{ search }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
+  <button type="submit" class="secondary">Search</button>
+  {% if search %}<a class="small" href="{{ clear_url }}">Clear search</a>{% endif %}
+</form>
+{%- endmacro %}
+
+{% macro asset_checkboxes(assets, selected=[]) -%}
+<fieldset class="checklist-box">
+  <legend>Assets <span class="muted small">(choose any number)</span></legend>
+  {% for a in assets %}
+  <label class="check"><input type="checkbox" name="asset_ids" value="{{ a.id }}" {% if a.id in selected %}checked{% endif %}> {{ a.name }}</label>
+  {% else %}
+  <p class="muted small">No assets yet.</p>
+  {% endfor %}
+</fieldset>
+{%- endmacro %}
+
+{% macro scope_select(name, scopes, current='', required=False, label='Where', allow_blank=False) -%}
+  <label for="{{ name }}">{{ label }}</label>
+  <select id="{{ name }}" name="{{ name }}" {% if required %}required{% endif %}>
+    {% if allow_blank %}<option value="">None</option>{% endif %}
+    {% for value, text in scopes %}
+      <option value="{{ value }}" {% if value == current %}selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+{%- endmacro %}
+
+{% macro priority_badge(p) -%}
+  <span class="badge {{ p|lower }}">{{ p }}</span>
+{%- endmacro %}
+
+{% macro wo_table(orders, empty_text='Nothing here.') %}
+  {% if orders %}
+  <div class="table-wrap"><table>
+    <tr>
+      <th>Number</th><th>Priority</th><th>Work</th><th>Where</th><th>Due</th><th>Status</th>
+    </tr>
+    {% for wo in orders %}
+    {% set is_late = wo.due_date and wo.due_date < today and wo.status not in ['Completed', 'Cancelled'] %}
+    <tr class="{{ 'overdue' if is_late }}">
+      <td><a href="{{ url_for('main.work_order_detail', wo_id=wo.id) }}">{{ wo.number }}</a></td>
+      <td>{{ priority_badge(wo.priority) }}</td>
+      <td>{{ wo.title }}<div class="muted">{{ wo.classification.value }}</div></td>
+      <td>{{ wo_where(wo) }}</td>
+      <td>{{ wo.due_date or '' }}{% if is_late %} <span class="badge overdue">Overdue</span>{% endif %}</td>
+      <td>{{ wo.status }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+    <p class="empty">{{ empty_text }}</p>
+  {% endif %}
+{% endmacro %}
+
+{# Photos and documents for any entity. Photos show as a grid; everything else is a file list. #}
+{% macro files_panel(parent_type, parent_id, documents, can_edit=True, title='Photos and documents') -%}
+<section class="card files" id="documents">
+  <h2>{{ title }}</h2>
+
+  <h3 class="subhead">Photos</h3>
+  {% set counts = namespace(photos=0, docs=0) %}
+  {% for d in documents %}{% if is_photo(d) %}{% set counts.photos = counts.photos + 1 %}{% else %}{% set counts.docs = counts.docs + 1 %}{% endif %}{% endfor %}
+  {% if counts.photos %}
+  <div class="photo-grid">
+    {% for d in documents if is_photo(d) %}
+    <figure>
+      <a href="{{ url_for('main.download_document', doc_id=d.id) }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('main.download_document', doc_id=d.id, inline=1) }}" alt="{{ d.file_name }}" loading="lazy">
+      </a>
+      <figcaption class="muted">{{ d.uploaded_at.strftime('%Y-%m-%d') }}</figcaption>
+      {% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+      <form method="post" action="{{ url_for('main.delete_document', doc_id=d.id) }}" class="inline" onsubmit="return confirm('Remove this photo?')">
+        <button type="submit" class="secondary small">Remove</button>
+      </form>
+      {% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="empty">No photos yet. Add one so this record is easy to recognize.</p>
+  {% endif %}
+
+  <h3 class="subhead">Documents</h3>
+  {% if counts.docs %}
+  <div class="table-wrap"><table>
+    <tr><th>File</th><th>Added</th><th>Expires</th><th></th></tr>
+    {% for d in documents if not is_photo(d) %}
+    <tr>
+      <td><a href="{{ url_for('main.download_document', doc_id=d.id) }}" target="_blank" rel="noopener">{{ d.file_name }}</a></td>
+      <td>{{ d.uploaded_at.strftime('%Y-%m-%d') }}</td>
+      <td>{{ d.expires_on or '' }}</td>
+      <td>
+        {% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+        <form method="post" action="{{ url_for('main.delete_document', doc_id=d.id) }}" class="inline" onsubmit="return confirm('Remove this document?')">
+          <button type="submit" class="secondary small">Remove</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+    <p class="empty">No documents yet (manuals, warranties, certificates, service records).</p>
+  {% endif %}
+
+  {% if can_edit %}
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('main.upload_document', parent_type=parent_type, parent_id=parent_id) }}" class="upload">
+    <div class="row">
+      <div>
+        <label for="file-{{ parent_type }}">Add a photo or document</label>
+        <input id="file-{{ parent_type }}" type="file" name="file"
+               accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.rtf,.heic">
+        <label for="cam-{{ parent_type }}" class="small muted">On your phone, take a new photo now:</label>
+        <input id="cam-{{ parent_type }}" type="file" name="camera" accept="image/*" capture="environment">
+      </div>
+      <div>
+        <label for="exp-{{ parent_type }}">Expires (optional)</label>
+        <input id="exp-{{ parent_type }}" type="date" name="expires_on">
+      </div>
+    </div>
+    <p class="muted small">Photos: PNG, JPG, GIF, WEBP. Documents: PDF, Word, Excel, CSV, TXT, RTF, HEIC.</p>
+    <button type="submit" class="secondary">Upload</button>
+  </form>
+  {% endif %}
+</section>
+{%- endmacro %}
+
+{# Seasonal running. season is one of SEASON_CHOICES; months is the set of
+   checked month numbers for a Custom season. Used by the new and edit schedule forms. #}
+{% macro season_fields(season='Year-round', months=none) -%}
+{% set names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+<label for="season">Runs</label>
+<select id="season" name="season">
+  {% for s in ['Year-round','Spring','Summer','Fall','Winter','Custom'] %}
+  <option value="{{ s }}" {% if s == (season or 'Year-round') %}selected{% endif %}>
+    {% if s == 'Year-round' %}Every month of the year
+    {% elif s == 'Custom' %}Custom months (tick below)
+    {% else %}{{ s }} only{% endif %}
+  </option>
+  {% endfor %}
+</select>
+<fieldset class="months">
+  <legend class="small muted">Custom months (used only when Runs is Custom)</legend>
+  {% for name in names %}
+  <label class="check"><input type="checkbox" name="months" value="{{ loop.index }}" {% if months and loop.index in months %}checked{% endif %}> {{ name }}</label>
+  {% endfor %}
+</fieldset>
+{%- endmacro %}
+
+{# Drill-down location picker: property > building > floor > unit > room.
+   tree comes from routes._location_tree(); current is the selected value like "unit:<id>". #}
+{% macro location_picker(tree, current='', required=True, legend='Where is it?') -%}
+<fieldset class="tree-pick">
+  <legend>{{ legend }}</legend>
+  <p class="muted small">Open a property and pick the closest place: a room, a unit, a floor, a building, or the whole property.</p>
+  {% for p in tree %}
+  <details open>
+    <summary><strong>{{ p.label }}</strong>{% if p.address %} <span class="muted small">{{ p.address }}</span>{% endif %}</summary>
+    <label class="pick"><input type="radio" name="where" value="property:{{ p.id }}" {{ 'required' if required }} {% if current == 'property:' ~ p.id %}checked{% endif %}> The whole property</label>
+    {% for b in p.buildings %}
+    <details open>
+      <summary>{{ b.label }}</summary>
+      <label class="pick"><input type="radio" name="where" value="building:{{ b.id }}" {% if current == 'building:' ~ b.id %}checked{% endif %}> Shared areas throughout {{ b.label }}</label>
+      {% for f in b.floors %}
+      <details>
+        <summary>{{ f.label }}</summary>
+        <label class="pick"><input type="radio" name="where" value="floor:{{ f.id }}" {% if current == 'floor:' ~ f.id %}checked{% endif %}> Hallway or shared space on {{ f.label }}</label>
+        {% for r in f.rooms %}
+        <label class="pick"><input type="radio" name="where" value="location:{{ r.id }}" {% if current == 'location:' ~ r.id %}checked{% endif %}> {{ r.label }}</label>
+        {% endfor %}
+        {% for u in f.units %}
+        <details>
+          <summary>Unit {{ u.label }}</summary>
+          <label class="pick"><input type="radio" name="where" value="unit:{{ u.id }}" {% if current == 'unit:' ~ u.id %}checked{% endif %}> Somewhere in Unit {{ u.label }}</label>
+          {% for r in u.rooms %}
+          <label class="pick"><input type="radio" name="where" value="location:{{ r.id }}" {% if current == 'location:' ~ r.id %}checked{% endif %}> {{ r.label }}</label>
+          {% endfor %}
+        </details>
+        {% endfor %}
+      </details>
+      {% endfor %}
+    </details>
+    {% endfor %}
+  </details>
+  {% else %}
+    <p class="empty">No properties are set up yet.</p>
+  {% endfor %}
+</fieldset>
+{%- endmacro %}
+
+{# ---- Costing ------------------------------------------------------------- #}
+
+{# Period picker. choice is a costs.PeriodChoice. Submits to the current page. #}
+{% macro period_form(choice) -%}
+<form method="get" class="period-form">
+  <div>
+    <label for="period">Period</label>
+    <select id="period" name="period">
+      {% for value, text in [('last_month','Last month'),('last_year','Last year'),('ytd','Year to date'),('range','Date range'),('all','All time')] %}
+      <option value="{{ value }}" {% if value == choice.period %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ choice.from_value }}"></div>
+  <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ choice.to_value }}"></div>
+  <button type="submit" class="secondary small">Show</button>
+</form>
+<p class="muted small">{{ choice.label }}. The From and To dates are used only for Date range.</p>
+{%- endmacro %}
+
+{# Labor, vendor, miscellaneous and total for a costs.CostReport. #}
+{% macro cost_summary(report) -%}
+<div class="costgrid">
+  <div><span class="muted small">Labor</span><strong>${{ '{:,.2f}'.format(report.labor) }}</strong></div>
+  <div><span class="muted small">Vendors</span><strong>${{ '{:,.2f}'.format(report.vendor) }}</strong></div>
+  <div><span class="muted small">Miscellaneous</span><strong>${{ '{:,.2f}'.format(report.misc) }}</strong></div>
+  <div><span class="muted small">Parts</span><strong>${{ '{:,.2f}'.format(report.parts) }}</strong></div>
+  <div class="costtotal"><span class="muted small">Total</span><strong>${{ '{:,.2f}'.format(report.total) }}</strong></div>
+</div>
+<p class="muted small">{{ '%.2f'|format(report.hours) }} hours across {{ report.work_orders }} work orders in scope.
+  {% if report.unrated_hours %}<span class="warn">{{ '%.2f'|format(report.unrated_hours) }} hours have no hourly rate set, so they cost $0.00.</span>{% endif %}</p>
+{%- endmacro %}
+
+{# Month by month snapshot of the period. #}
+{% macro month_table(report) -%}
+{% if report.months %}
+{% set mx = report.months|map(attribute='total')|max %}
+<div class="table-wrap"><table>
+  <tr><th>Month</th><th>Labor</th><th>Vendors</th><th>Misc</th><th>Parts</th><th>Total</th><th></th></tr>
+  {% for m in report.months %}
+  <tr>
+    <td>{{ m.label }}</td>
+    <td>{{ '%.2f'|format(m.labor) }}</td>
+    <td>{{ '%.2f'|format(m.vendor) }}</td>
+    <td>{{ '%.2f'|format(m.misc) }}</td>
+    <td>{{ '%.2f'|format(m.parts) }}</td>
+    <td><strong>{{ '%.2f'|format(m.total) }}</strong></td>
+    <td style="min-width:90px"><div class="bar" style="width: {{ (m.total / mx * 100) if mx else 0 }}%"></div></td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}
+  <p class="empty">No costs in this period.</p>
+{% endif %}
+{%- endmacro %}
+
+{# Labor by person, and vendor totals. #}
+{% macro people_and_vendors(report) -%}
+<div class="two">
+  <div>
+    <h3 class="subhead">Labor by person</h3>
+    {% if report.people %}
+    <div class="table-wrap"><table>
+      <tr><th>Person</th><th>Hours</th><th>Cost</th></tr>
+      {% for p in report.people %}
+      <tr><td>{{ p.name }}{% if p.unrated %} <span class="warn small">no rate</span>{% endif %}</td><td>{{ '%.2f'|format(p.hours) }}</td><td>${{ '%.2f'|format(p.cost) }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="empty">No labor in this period.</p>{% endif %}
+  </div>
+  <div>
+    <h3 class="subhead">Vendor invoices</h3>
+    {% if report.vendors %}
+    <div class="table-wrap"><table>
+      <tr><th>Vendor</th><th>Invoices</th><th>Cost</th></tr>
+      {% for v in report.vendors %}
+      <tr><td>{{ v.name }}</td><td>{{ v.lines }}</td><td>${{ '%.2f'|format(v.cost) }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="empty">No vendor invoices in this period.</p>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+
+{% macro codes_card(kind, entity) -%}
+{% set codes = codes_for(kind, entity.id) %}
+{% set can_manage = can_link_codes(entity.property_id) %}
+<section class="card" id="codes">
+  <h2>Barcodes and QR codes</h2>
+  {% if codes %}
+  <ul>
+    {% for c in codes %}
+    <li><code>{{ c.value }}</code>{% if c.code_format %} <span class="muted small">{{ c.code_format }}</span>{% endif %}
+      {% if can_manage %}
+      <form method="post" action="{{ url_for('main.remove_code', code_id=c.id) }}" class="inline">
+        <button type="submit" class="secondary small">Remove</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No codes yet. A record can have as many codes as you need.</p>
+  {% endif %}
+  {% if codes %}
+  <p><a href="{{ url_for('main.labels', codes=codes|map(attribute='id')|join(',')) }}">Print labels for these codes</a></p>
+  {% endif %}
+  {% if can_manage %}
+  <form method="post" action="{{ url_for('main.generate_code') }}" class="inline">
+    <input type="hidden" name="entity_kind" value="{{ kind }}">
+    <input type="hidden" name="entity_id" value="{{ entity.id }}">
+    <button type="submit" class="secondary">Generate a new code</button>
+  </form>
+  <form method="post" action="{{ url_for('main.scan_link') }}">
+    <input type="hidden" name="entity_kind" value="{{ kind }}">
+    <input type="hidden" name="entity_id" value="{{ entity.id }}">
+    <label for="codeadd-{{ entity.id }}">Add a code (type it, or scan it with a keyboard-style scanner)</label>
+    <input id="codeadd-{{ entity.id }}" name="code" type="text" required>
+    <button type="submit">Add code</button>
+  </form>
+  <p class="muted small"><a href="{{ url_for('main.scan') }}">Scan a code with the camera</a></p>
+  {% endif %}
+</section>
+{%- endmacro %}
+
+{# Column headers for a configurable list: sortable ones link to the sort, the current one shows its direction. #}
+{% macro sort_headers(headers) -%}
+  {% for h in headers %}<th>{% if h.url %}<a class="sortlink" href="{{ h.url }}">{{ h.label }}{% if h.dir == 'asc' %} ▲{% elif h.dir == 'desc' %} ▼{% endif %}</a>{% else %}{{ h.label }}{% endif %}</th>{% endfor %}
+{%- endmacro %}
+
+{# The Columns picker: the person chooses which columns show. Saved for them alone. #}
+{% macro columns_picker(list_key, column_choices, shown, next_url) -%}
+<details class="colpicker">
+  <summary>Columns</summary>
+  <form method="post" action="{{ url_for('main.save_list_columns', list_key=list_key) }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {% for key, label in column_choices %}
+    <label class="check"><input type="checkbox" name="col" value="{{ key }}" {% if key in shown %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    <p class="muted small">Only you see this choice. Sorting is done by clicking a column heading.</p>
+    <button type="submit" class="secondary small">Save columns</button>
+    <button type="submit" name="reset" value="1" class="secondary small">Reset to default</button>
+  </form>
+</details>
+{%- endmacro %}
+
+{# Tabs for a detail page. tabs = list of (id, label, count or None). The first tab opens by default.
+   Each panel is a <div class="tabpanel" id="tab-{id}">. The address keeps the open tab (#tab-id). #}
+{% macro tab_nav(tabs) -%}
+<nav class="tabs" data-tabs aria-label="Sections">
+  {% for tid, label, count in tabs %}
+  <a href="#tab-{{ tid }}"{% if loop.first %} class="active" aria-current="true"{% endif %}>{{ label }}{% if count is not none %} <span class="tabcount">{{ count }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{%- endmacro %}

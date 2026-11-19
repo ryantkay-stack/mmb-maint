@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker, priority_badge, wo_where with context %}
+{% block title %}Work orders{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Work orders</h1>
+  </div>
+  {% if g.user.role != 'Viewer' %}
+    <a class="button" href="{{ url_for('main.new_work_order') }}">New work order</a>
+  {% endif %}
+  <a class="button secondary" href="{{ url_for('main.export_work_orders', property=selected or '') }}">Export Excel</a>
+</div>
+
+<nav class="chips" aria-label="Quick filters">
+  {% set chip_list = [
+    ('All open', url_for('main.work_orders', open=1), request.args.get('open') == '1' and not request.args.get('priority') and not request.args.get('overdue') and not request.args.get('status')),
+    ('Emergency', url_for('main.work_orders', open=1, priority='Emergency'), request.args.get('priority') == 'Emergency'),
+    ('High', url_for('main.work_orders', open=1, priority='High'), request.args.get('priority') == 'High'),
+    ('Past due', url_for('main.work_orders', overdue=1), request.args.get('overdue') == '1'),
+    ('Completed', url_for('main.work_orders', status='Completed'), request.args.get('status') == 'Completed'),
+  ] %}
+  {% for label, link, on in chip_list %}
+    <a href="{{ link }}" {{ 'aria-current="true" class="on"'|safe if on }}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" class="card">
+  <div class="toolbar">
+    <div>
+      <label for="property">Property</label>
+      <select id="property" name="property">
+        <option value="">All</option>
+        {% for p in properties %}<option value="{{ p.id }}" {% if selected == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">Any</option>
+        {% for s in statuses %}<option {% if filters.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="priority">Priority</label>
+      <select id="priority" name="priority">
+        <option value="">Any</option>
+        {% for p in priorities %}<option {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="classification">Classification</label>
+      <select id="classification" name="classification">
+        <option value="">Any</option>
+        {% for c in lookups.classification %}<option value="{{ c.id }}" {% if filters.classification == c.id %}selected{% endif %}>{{ c.value }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="occupancy">Occupancy at creation</label>
+      <select id="occupancy" name="occupancy">
+        <option value="">Any</option>
+        {% for o in occupancy %}<option {% if filters.occupancy == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="check"><input type="checkbox" name="mine" value="1" {% if filters.mine %}checked{% endif %}> Assigned to me</label>
+      <button type="submit">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="listtools">
+    {{ columns_picker('work_orders', column_choices, shown, request.full_path) }}
+    <span class="muted small">{{ page.total }} work order{{ '' if page.total == 1 else 's' }}</span>
+  </div>
+
+  {% if orders %}
+  {% if g.user.role != 'Viewer' %}
+  <form method="post" action="{{ url_for('main.bulk_work_orders') }}" id="wolist">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="bulkbar">
+      <span class="small"><strong>Bulk change selected:</strong></span>
+      <select name="bulk_status" aria-label="Set status for selected">
+        <option value="">Status…</option>
+        {% for s in statuses if s != 'Completed' %}<option>{{ s }}</option>{% endfor %}
+      </select>
+      <select name="bulk_priority" aria-label="Set priority for selected">
+        <option value="">Priority…</option>
+        {% for p in priorities %}<option>{{ p }}</option>{% endfor %}
+      </select>
+      <input type="date" name="bulk_due" aria-label="Set due date for selected">
+      <input type="text" name="close_notes" placeholder="Work done (closes selected)" aria-label="Work done, to close the selected work orders">
+      <button type="submit">Save changes</button>
+    </div>
+    <p class="muted small">Edit the status, priority or due date in any row and press Save changes. Closing needs the work done text and the same checklist and coding as the detail page; any work order that does not meet them is left as it was and listed above.</p>
+  {% endif %}
+  <div class="table-wrap"><table>
+    <tr>
+      {% if g.user.role != 'Viewer' %}<th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#wolist input[name=ids]').forEach(function(c){ c.checked = this.checked; }, this)"></th>{% endif %}
+      {{ sort_headers(headers) }}
+    </tr>
+    {% for wo in orders %}
+    {% set is_late = wo.due_date and wo.due_date < today and wo.status not in ['Completed', 'Cancelled'] %}
+    {% set can_change = wo.id in editable and g.user.role != 'Viewer' %}
+    <tr class="{{ 'overdue' if is_late }}">
+      {% if g.user.role != 'Viewer' %}
+      <td>
+        <input type="checkbox" name="ids" value="{{ wo.id }}" aria-label="Select {{ wo.number }}">
+        <input type="hidden" name="rows" value="{{ wo.id }}">
+      </td>
+      {% endif %}
+      {% for key in shown %}
+        {% if key == 'number' %}
+          <td><a href="{{ url_for('main.work_order_detail', wo_id=wo.id) }}">{{ wo.number }}</a></td>
+        {% elif key == 'priority' %}
+          <td>{% if can_change %}
+            <select name="inline_priority_{{ wo.id }}" aria-label="Priority for {{ wo.number }}">
+              {% for p in priorities %}<option {% if p == wo.priority %}selected{% endif %}>{{ p }}</option>{% endfor %}
+            </select>
+          {% else %}{{ priority_badge(wo.priority) }}{% endif %}</td>
+        {% elif key == 'work' %}
+          <td>{{ wo.title }}</td>
+        {% elif key == 'classification' %}
+          <td>{{ wo.classification.value }}</td>
+        {% elif key == 'where' %}
+          <td>{{ wo_where(wo) }}</td>
+        {% elif key == 'due' %}
+          <td>{% if can_change %}<input type="date" name="inline_due_{{ wo.id }}" value="{{ wo.due_date or '' }}" aria-label="Due date for {{ wo.number }}">{% else %}{{ wo.due_date or '' }}{% endif %}
+            {% if is_late %} <span class="badge overdue">Overdue</span>{% endif %}</td>
+        {% elif key == 'status' %}
+          <td>{% if can_change %}
+            <select name="inline_status_{{ wo.id }}" aria-label="Status for {{ wo.number }}">
+              {% for s in statuses if s != 'Completed' or s == wo.status %}<option {% if s == wo.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+          {% else %}{{ wo.status }}{% endif %}</td>
+        {% elif key == 'created' %}
+          <td>{{ wo.created_at.strftime('%Y-%m-%d') }}</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% if g.user.role != 'Viewer' %}</form>{% endif %}
+  {% else %}
+    <p class="empty">No work orders match these filters.</p>
+  {% endif %}
+  {{ pager(page) }}
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import period_form %}
+{% block title %}Response times{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Response times</h1>
+    <div class="muted">Hours from request to acknowledgement, from work order to start, and from work order to close. Medians. Repeat repairs are work orders on the same unit and asset within 30 days of an earlier one.</div>
+  </div>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="property">Property</label>
+      <select id="property" name="property" onchange="this.form.submit()">
+        <option value="">All my properties</option>
+        {% for p in properties %}<option value="{{ p.id }}" {% if selected == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="period" value="{{ choice.period }}">
+    <input type="hidden" name="from" value="{{ choice.from_value }}">
+    <input type="hidden" name="to" value="{{ choice.to_value }}">
+  </form>
+</div>
+
+<section class="card">
+  {{ period_form(choice) }}
+  {% set o = report.overall %}
+  <div class="costgrid">
+    <div><span class="muted small">Work orders</span><strong>{{ o.count }}</strong></div>
+    <div><span class="muted small">Acknowledge (h)</span><strong>{{ o.acknowledge if o.acknowledge is not none else '—' }}</strong></div>
+    <div><span class="muted small">Start (h)</span><strong>{{ o.start if o.start is not none else '—' }}</strong></div>
+    <div><span class="muted small">Close (h)</span><strong>{{ o.close if o.close is not none else '—' }}</strong></div>
+    <div><span class="muted small">Repeat repairs</span><strong>{{ o.repeats }}</strong></div>
+  </div>
+</section>
+
+{% macro group_table(title, label, groups) -%}
+<section class="card">
+  <h2>{{ title }}</h2>
+  {% if groups %}
+  <div class="table-wrap"><table>
+    <tr><th>{{ label }}</th><th>Work orders</th><th>Acknowledge (h)</th><th>Start (h)</th><th>Close (h)</th><th>Repeat repairs</th><th>Still open</th></tr>
+    {% for name, g in groups %}
+    <tr>
+      <td>{{ name }}</td>
+      <td>{{ g.count }}</td>
+      <td>{{ g.acknowledge if g.acknowledge is not none else '—' }}</td>
+      <td>{{ g.start if g.start is not none else '—' }}</td>
+      <td>{{ g.close if g.close is not none else '—' }}</td>
+      <td>{{ g.repeats }}</td>
+      <td>{{ g.open }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No work orders created in this period.</p>{% endif %}
+</section>
+{%- endmacro %}
+
+{{ group_table("By priority", "Priority", report.by_priority) }}
+{{ group_table("By technician", "Technician", report.by_technician) }}
+
+<section class="card">
+  <h2>Repeat repairs</h2>
+  {% if report.repeat_rows %}
+  <div class="table-wrap"><table>
+    <tr><th>Work order</th><th>Priority</th><th>Technician</th><th>Close (h)</th></tr>
+    {% for r in report.repeat_rows %}
+    <tr>
+      <td><a href="{{ url_for('main.work_order_detail', wo_id=r.wo_id) }}">{{ r.number }}</a></td>
+      <td>{{ r.priority }}</td>
+      <td>{{ r.technician }}</td>
+      <td>{{ r.close if r.close is not none else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No repeat repairs in this period.</p>{% endif %}
+</section>
+{% endblock %}

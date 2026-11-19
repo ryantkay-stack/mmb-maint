@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sort_headers, columns_picker with context %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users and workgroups</h1>
+
+<div class="two">
+  <section class="card">
+    <h2>People</h2>
+    {{ columns_picker('users', column_choices, shown, request.full_path) }}
+    <div class="table-wrap"><table>
+      <tr>{{ sort_headers(headers) }}<th></th></tr>
+      {% for u in users %}
+      <tr>
+        {% for key in shown %}
+          {% if key == 'name' %}<td><a href="{{ url_for('main.user_detail', user_id=u.id) }}">{{ u.display_name }}</a></td>
+          {% elif key == 'role' %}<td>{{ u.role }}</td>
+          {% elif key == 'workgroups' %}<td>{{ u.workgroups|map(attribute='name')|join(', ') }}</td>
+          {% elif key == 'properties' %}<td>{{ u.properties|map(attribute='name')|join(', ') }}</td>
+          {% elif key == 'active' %}<td>{{ 'Yes' if u.active else 'No' }}</td>
+          {% endif %}
+        {% endfor %}
+        <td><details><summary>Edit</summary>
+          <form method="post" action="{{ url_for('main.update_user', user_id=u.id) }}">
+            <label for="role-{{ u.id }}">Role</label>
+            <select id="role-{{ u.id }}" name="role">
+              {% for r in roles %}<option {% if r == u.role %}selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            <label for="email-{{ u.id }}">Email</label>
+            <input id="email-{{ u.id }}" type="email" name="email" value="{{ u.email or '' }}">
+            <label for="mobile-{{ u.id }}">Mobile</label>
+            <input id="mobile-{{ u.id }}" type="text" name="mobile_phone" value="{{ u.mobile_phone or '' }}">
+            <label for="rate-{{ u.id }}">Hourly rate ($, leave blank if none)</label>
+            <input id="rate-{{ u.id }}" type="number" min="0" step="0.01" name="hourly_rate" value="{{ '%.2f'|format(u.hourly_rate) if u.hourly_rate else '' }}">
+            <label class="check"><input type="checkbox" name="notification_email" {% if u.notification_email %}checked{% endif %}> Email alerts</label>
+            <label class="check"><input type="checkbox" name="notification_sms" {% if u.notification_sms %}checked{% endif %}> Text alerts</label>
+            <label class="check"><input type="checkbox" name="active" {% if u.active %}checked{% endif %}> Active</label>
+            <label for="wg-{{ u.id }}">Workgroups</label>
+            <select id="wg-{{ u.id }}" name="workgroup_ids" multiple>
+              {% for w in workgroups %}<option value="{{ w.id }}" {% if w in u.workgroups %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+            </select>
+            <label for="pr-{{ u.id }}">Properties (hold Ctrl or Cmd to pick more than one)</label>
+            <select id="pr-{{ u.id }}" name="property_ids" multiple>
+              {% for p in properties %}<option value="{{ p.id }}" {% if p in u.properties %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+            </select>
+            <p class="muted small">Role at each property. "Same as above" uses the role set for the person.</p>
+            {% for p in properties %}{% if p in u.properties %}
+            <label for="prr-{{ u.id }}-{{ p.id }}">Role at {{ p.name }}</label>
+            <select id="prr-{{ u.id }}-{{ p.id }}" name="property_role_{{ p.id }}">
+              <option value="">Same as above</option>
+              {% for r in roles %}<option {% if memberships.get((u.id, p.id)) == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            {% endif %}{% endfor %}
+            <label for="ln-{{ u.id }}">Sign-in name</label>
+            <input id="ln-{{ u.id }}" type="text" name="login_name" value="{{ u.login_name or '' }}" autocomplete="off">
+            <label for="pw-{{ u.id }}">New password (leave blank to keep the current one){% if not u.password_hash %} · this person cannot sign in until one is set{% endif %}</label>
+            <input id="pw-{{ u.id }}" type="password" name="password" autocomplete="new-password">
+            <button type="submit" class="secondary">Save</button>
+          </form>
+        </details></td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </section>
+  <div>
+    <section class="card">
+      <h2>Add person</h2>
+      <form method="post" action="{{ url_for('main.create_user') }}">
+        <label for="dn">Name</label>
+        <input id="dn" type="text" name="display_name" required>
+        <label for="em">Email</label>
+        <input id="em" type="email" name="email">
+        <label for="mob">Mobile</label>
+        <input id="mob" type="text" name="mobile_phone">
+        <label for="ro">Role</label>
+        <select id="ro" name="role">{% for r in roles %}<option {% if r == 'Technician' %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+        <label for="hr">Hourly rate ($, optional)</label>
+        <input id="hr" type="number" min="0" step="0.01" name="hourly_rate">
+        <button type="submit" class="secondary">Add person</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Add workgroup</h2>
+      <form method="post" action="{{ url_for('main.create_workgroup') }}">
+        <label for="wgn">Name</label>
+        <input id="wgn" type="text" name="name" required>
+        <button type="submit" class="secondary">Add workgroup</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

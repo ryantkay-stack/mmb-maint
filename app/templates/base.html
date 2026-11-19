@@ -1,0 +1,332 @@
+{% from "_macros.html" import navicon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ brand.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    :root {
+      --brand-primary: {{ brand.primary }};
+      --brand-accent: {{ brand.accent }};
+      --brand-menu: {{ brand.menu }};
+      --brand-lime: {{ brand.lime }};
+    }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  {% if g.user %}
+  <button type="button" id="navtoggle" class="navtoggle" aria-controls="sidenav" aria-expanded="true" aria-label="Show or hide the menu" title="Show or hide the menu">☰</button>
+  {% endif %}
+  <a class="brand" href="{{ url_for('main.dashboard') }}">
+    {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="{{ brand.name }}">{% else %}<span>{{ brand.name }}</span>{% endif %}
+  </a>
+  {% if g.user %}<form method="get" action="{{ url_for('main.search') }}" class="globalsearch" role="search">
+    <div class="suggestwrap">
+      <input type="search" name="q" id="globalq" placeholder="Search records" aria-label="Search records" value="{{ request.args.get('q', '') if request.endpoint == 'main.search' else '' }}" minlength="2" autocomplete="off" aria-controls="suggest" aria-expanded="false" data-suggest-url="{{ url_for('main.search_suggest') }}">
+      <div id="suggest" class="suggest" role="region" aria-label="Matching records" hidden></div>
+    </div>
+    <button type="submit" class="secondary small">Search</button>
+  </form>{% endif %}
+  {% if switchable_users %}
+  <form method="post" action="{{ url_for('main.act_as') }}" class="actas">
+    <label for="actas">Working as</label>
+    <select id="actas" name="user_id" onchange="this.form.submit()">
+      {% for u in switchable_users %}
+        <option value="{{ u.id }}" {% if g.user and u.id == g.user.id %}selected{% endif %}>{{ u.display_name }} ({{ u.role }})</option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit">Switch</button></noscript>
+  </form>
+  {% endif %}
+  {% if g.user %}<span class="muted small">{{ g.user.display_name }} · <a href="{{ url_for('main.logout') }}">Sign out</a></span>{% endif %}
+</header>
+
+<div class="shell">
+  {% set location_endpoints = ['main.hierarchy', 'main.browse', 'main.building_detail', 'main.floor_detail', 'main.unit_detail', 'main.room_detail'] %}
+  {% if g.user %}
+  <nav class="sidenav" id="sidenav" aria-label="Main navigation">
+    <ul class="navlist">
+      <li><a href="{{ url_for('main.dashboard') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.dashboard' }}>{{ navicon('dashboard') }}Dashboard</a></li>
+
+      {% if g.user and g.user.role in ('Administrator', 'Manager') %}
+      <li class="navgroup">
+        {% set on_requests = request.endpoint == 'main.requests_queue' %}
+        {% set on_review = on_requests and request.args.get('queue') == 'review' %}
+        <details {% if on_requests %}open{% endif %}>
+          <summary><span class="navlead">{{ navicon('requests') }}</span><a href="{{ url_for('main.requests_queue') }}" {{ 'class="active" aria-current="page"'|safe if on_requests and not on_review }}>Requests</a></summary>
+          <ul class="navsub">
+            <li><a href="{{ url_for('main.requests_queue', queue='review') }}" {{ 'class="active" aria-current="page"'|safe if on_review }}>{{ navicon('review') }}Review queue</a></li>
+          </ul>
+        </details>
+      </li>
+      {% endif %}
+
+      <li><a href="{{ url_for('main.work_orders') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.work_orders' }}>{{ navicon('workorders') }}Work orders</a></li>
+
+      <li class="navgroup">
+        <details {% if request.endpoint in location_endpoints %}open{% endif %}>
+          <summary><span class="navlead">{{ navicon('locations') }}</span><a href="{{ url_for('main.hierarchy') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.hierarchy' }}>Locations</a></summary>
+          <div class="tree">
+            {% for p in nav_tree %}
+            <details data-id="{{ p.id }}" data-default="open" {% if p.id in nav_open %}data-forced="1"{% endif %} open>
+              <summary><a href="{{ url_for('main.browse', kind='property', record_id=p.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == p.id }}>{{ p.label }}</a></summary>
+              {% for b in p.buildings %}
+              <details data-id="{{ b.id }}" data-default="open" {% if b.id in nav_open %}data-forced="1"{% endif %} open>
+                <summary><a href="{{ url_for('main.browse', kind='building', record_id=b.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == b.id }}>{{ b.label }}</a></summary>
+                {% for f in b.floors %}
+                <details data-id="{{ f.id }}" {% if f.id in nav_open %}data-forced="1" open{% endif %}>
+                  <summary><a href="{{ url_for('main.browse', kind='floor', record_id=f.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == f.id }}>{{ f.label }}</a></summary>
+                  {% for u in f.units %}
+                  <details data-id="{{ u.id }}" {% if u.id in nav_open %}data-forced="1" open{% endif %}>
+                    <summary><a href="{{ url_for('main.browse', kind='unit', record_id=u.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == u.id }}>{{ u.label }}</a></summary>
+                    {% for r in u.rooms %}
+                    <div class="leaf"><a href="{{ url_for('main.browse', kind='location', record_id=r.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == r.id }}>{{ r.label }}</a></div>
+                    {% for a in r.assets %}
+                    <div class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.asset_detail' and request.view_args.get('asset_id') == a.id }}>{{ a.label }}</a></div>
+                    {% endfor %}
+                    {% endfor %}
+                    {% for a in u.assets %}
+                    <div class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.asset_detail' and request.view_args.get('asset_id') == a.id }}>{{ a.label }}</a></div>
+                    {% endfor %}
+                  </details>
+                  {% endfor %}
+                  {% for r in f.rooms %}
+                  <details data-id="{{ r.id }}" {% if r.id in nav_open %}data-forced="1" open{% endif %}>
+                    <summary><a href="{{ url_for('main.browse', kind='location', record_id=r.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.browse' and request.view_args.get('record_id') == r.id }}>{{ r.label }}</a></summary>
+                    {% for a in r.assets %}
+                    <div class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.asset_detail' and request.view_args.get('asset_id') == a.id }}>{{ a.label }}</a></div>
+                    {% endfor %}
+                  </details>
+                  {% endfor %}
+                  {% for a in f.assets %}
+                  <div class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.asset_detail' and request.view_args.get('asset_id') == a.id }}>{{ a.label }}</a></div>
+                  {% endfor %}
+                </details>
+                {% endfor %}
+                {% for a in b.assets %}
+                <div class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.asset_detail' and request.view_args.get('asset_id') == a.id }}>{{ a.label }}</a></div>
+                {% endfor %}
+              </details>
+              {% endfor %}
+            </details>
+            {% else %}
+            <div class="leaf muted small">No properties yet.</div>
+            {% endfor %}
+          </div>
+        </details>
+      </li>
+
+      <li><a href="{{ url_for('main.assets') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.assets' }}>{{ navicon('assets') }}Assets</a></li>
+      <li><a href="{{ url_for('main.units') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.units' }}>{{ navicon('units') }}Units</a></li>
+      <li><a href="{{ url_for('main.inventory') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.inventory' }}>{{ navicon('inventory') }}Inventory</a></li>
+      {% if g.user and g.user.role in ('Administrator', 'Manager') %}
+        <li><a href="{{ url_for('main.pm_schedules') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.pm_schedules' }}>{{ navicon('pm') }}PM schedules</a></li>
+        <li><a href="{{ url_for('main.checklists') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.checklists' }}>{{ navicon('checklists') }}Checklists</a></li>
+        <li><a href="{{ url_for('main.vendors') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.vendors' }}>{{ navicon('vendors') }}Vendors</a></li>
+      {% endif %}
+      <li><a href="{{ url_for('main.scan') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.scan' }}>{{ navicon('scan') }}Scan Barcode</a></li>
+
+      {% if g.user and g.user.role in ('Administrator', 'Manager') %}
+      <li class="navgroup">
+        {% set reports_here = request.endpoint in ['main.cost_report_page', 'main.tenant_charges', 'main.response_times'] %}
+        <details {% if reports_here %}open{% endif %}>
+          <summary {{ 'class="active"'|safe if reports_here }}><span class="navlead">{{ navicon('reports') }}</span><span class="navtext">Reports</span></summary>
+          <ul class="navsub">
+            <li><a href="{{ url_for('main.cost_report_page') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.cost_report_page' }}>{{ navicon('costs') }}Costs</a></li>
+            <li><a href="{{ url_for('main.tenant_charges') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.tenant_charges' }}>{{ navicon('charges') }}Tenant charges</a></li>
+            <li><a href="{{ url_for('main.response_times') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.response_times' }}>{{ navicon('times') }}Response times</a></li>
+          </ul>
+        </details>
+      </li>
+      {% endif %}
+      {% if g.user and g.user.role == 'Administrator' %}
+      <li class="navgroup">
+        {% set admin_here = request.endpoint in ['main.users', 'main.archive', 'main.business_units', 'main.audit_log', 'main.lookups_index'] %}
+        <details {% if admin_here %}open{% endif %}>
+          <summary {{ 'class="active"'|safe if admin_here }}><span class="navlead">{{ navicon('admin') }}</span><span class="navtext">Admin</span></summary>
+          <ul class="navsub">
+            <li><a href="{{ url_for('main.users') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.users' }}>{{ navicon('users') }}Users</a></li>
+            <li><a href="{{ url_for('main.archive') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.archive' }}>{{ navicon('archive') }}Archive</a></li>
+            <li><a href="{{ url_for('main.business_units') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.business_units' }}>{{ navicon('business') }}Business units</a></li>
+            <li><a href="{{ url_for('main.audit_log') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.audit_log' }}>{{ navicon('audit') }}Audit log</a></li>
+            <li><a href="{{ url_for('main.lookups_index') }}" {{ 'class="active" aria-current="page"'|safe if request.endpoint == 'main.lookups_index' }}>{{ navicon('lists') }}Lists</a></li>
+          </ul>
+        </details>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+
+  <nav class="bottombar" aria-label="Quick links">
+    <a href="{{ url_for('main.dashboard') }}">{{ navicon('dashboard') }}<span>Home</span></a>
+    <a href="{{ url_for('main.work_orders') }}">{{ navicon('workorders') }}<span>Work orders</span></a>
+    <a href="{{ url_for('main.scan') }}">{{ navicon('scan') }}<span>Scan</span></a>
+    <a href="{{ url_for('main.search') }}">{{ navicon('search') }}<span>Search</span></a>
+    <button type="button" class="morebtn" onclick="document.body.classList.toggle('nav-open')">{{ navicon('more') }}<span>More</span></button>
+  </nav>
+  {% else %}
+  <nav class="sidenav" id="sidenav" aria-label="Main navigation" hidden></nav>
+  {% endif %}
+
+  <div class="content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+    <footer class="appfooter muted small">{{ brand.version }}</footer>
+  </div>
+</div>
+<script>
+(function () {
+  var body = document.body;
+  var btn = document.getElementById('navtoggle');
+  var nav = document.getElementById('sidenav');
+  var phone = window.matchMedia('(max-width: 800px)');
+  var key = 'mmb-menu-hidden';
+  function setHeaderHeight() {
+    document.documentElement.style.setProperty('--topbar-h', document.querySelector('.topbar').offsetHeight + 'px');
+  }
+  function isOpen() {
+    return phone.matches ? body.classList.contains('nav-open') : !body.classList.contains('nav-closed');
+  }
+  function render() { btn.setAttribute('aria-expanded', isOpen() ? 'true' : 'false'); }
+  btn.addEventListener('click', function () {
+    if (phone.matches) {
+      body.classList.toggle('nav-open');
+    } else {
+      body.classList.toggle('nav-closed');
+      try { localStorage.setItem(key, body.classList.contains('nav-closed') ? '1' : '0'); } catch (e) {}
+    }
+    render();
+  });
+  // On a phone, choosing a page closes the menu again.
+  nav.addEventListener('click', function (e) {
+    if (phone.matches && e.target.closest('a')) { body.classList.remove('nav-open'); render(); }
+  });
+  try { if (localStorage.getItem(key) === '1') body.classList.add('nav-closed'); } catch (e) {}
+  // Sidebar tree: places above the page you are on stay open; other open/closed
+  // choices are remembered on this browser.
+  var treeKey = 'mmb-tree-open';
+  function treeNodes() { return document.querySelectorAll('#sidenav details[data-id]'); }
+  function saveTree() {
+    var state = {};
+    treeNodes().forEach(function (d) { state[d.dataset.id] = d.open; });
+    try { localStorage.setItem(treeKey, JSON.stringify(state)); } catch (e) {}
+  }
+  function restoreTree() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(treeKey) || '{}'); } catch (e) {}
+    treeNodes().forEach(function (d) {
+      var id = d.dataset.id;
+      if (d.dataset.forced === '1') d.open = true;
+      else if (Object.prototype.hasOwnProperty.call(saved, id)) d.open = saved[id];
+      else d.open = d.dataset.default === 'open';
+      d.addEventListener('toggle', saveTree);
+    });
+  }
+  restoreTree();
+  setHeaderHeight();
+  render();
+  window.addEventListener('resize', setHeaderHeight);
+  phone.addEventListener('change', render);
+})();
+</script>
+<script>
+// Type-ahead for "Search records": from 3 characters, up to 10 matches, then a View all link.
+(function () {
+  var input = document.getElementById('globalq');
+  var box = document.getElementById('suggest');
+  if (!input || !box) return;
+  var url = input.getAttribute('data-suggest-url');
+  var timer = null, latest = 0;
+
+  function hide() {
+    box.hidden = true;
+    box.textContent = '';
+    input.setAttribute('aria-expanded', 'false');
+  }
+  function text(tag, cls, value) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = value;
+    return el;
+  }
+  function show(data, q) {
+    box.textContent = '';
+    if (!data.items.length) {
+      box.appendChild(text('div', 'muted', 'Nothing matches \u201C' + q + '\u201D.'));
+    }
+    data.items.forEach(function (item) {
+      var a = document.createElement('a');
+      a.href = item.url;
+      a.appendChild(text('span', 'suggest-group', item.group));
+      a.appendChild(text('span', 'suggest-title', item.title));
+      if (item.sub) a.appendChild(text('span', 'suggest-sub', item.sub));
+      box.appendChild(a);
+    });
+    if (data.all_url) {
+      var all = document.createElement('a');
+      all.href = data.all_url;
+      all.className = 'suggest-all';
+      all.textContent = 'View all results for \u201C' + q + '\u201D';
+      box.appendChild(all);
+    }
+    box.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  input.addEventListener('input', function () {
+    var q = input.value.trim();
+    clearTimeout(timer);
+    latest++;
+    if (q.length < 3) { hide(); return; }
+    timer = setTimeout(function () {
+      var mine = ++latest;
+      fetch(url + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { if (!r.ok) throw new Error('search ' + r.status); return r.json(); })
+        .then(function (data) { if (mine === latest) show(data, q); })
+        .catch(function () { if (mine === latest) hide(); });
+    }, 250);
+  });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  document.addEventListener('click', function (e) {
+    if (e.target !== input && !box.contains(e.target)) hide();
+  });
+})();
+</script>
+<script>
+// Detail pages with tabs (nav.tabs[data-tabs]). The address hash keeps the open tab.
+(function () {
+  document.querySelectorAll('nav.tabs[data-tabs]').forEach(function (nav) {
+    var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#tab-"]'));
+    if (!links.length) return;
+    function show(id) {
+      var wanted = links.some(function (a) { return a.getAttribute('href') === '#' + id; }) ? id : links[0].getAttribute('href').slice(1);
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + wanted;
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        var panel = document.getElementById(a.getAttribute('href').slice(1));
+        if (panel) panel.hidden = !on;
+      });
+    }
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        try { history.replaceState(null, '', a.getAttribute('href')); } catch (err) {}
+        show(a.getAttribute('href').slice(1));
+      });
+    });
+    show((location.hash || '').slice(1));
+    window.addEventListener('hashchange', function () { show((location.hash || '').slice(1)); });
+  });
+})();
+</script>
+</body>
+</html>

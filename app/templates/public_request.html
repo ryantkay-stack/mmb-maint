@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request maintenance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="public">
+{% from "_macros.html" import location_picker %}
+<main class="public-card">
+  <h1>Request maintenance</h1>
+  <p class="muted">Tell us what needs fixing. You'll get an email when we've received it and when it's being worked on.</p>
+
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+  {% if pinned %}<p class="muted">Requests for {{ pinned.name }}.</p>{% endif %}
+  <form method="post" action="{{ url_for('main.public_request_submit') }}">
+    {% if pinned %}<input type="hidden" name="property_code" value="{{ pinned.code }}">{% endif %}
+    {{ location_picker(tree, values.get('where', '')) }}
+
+    <label for="area">Anything else about where it is? (optional)</label>
+    <input id="area" type="text" name="area" value="{{ values.get('area', '') }}" placeholder="e.g., under the kitchen sink">
+
+    <label for="title">What's wrong? (short title)</label>
+    <input id="title" type="text" name="title" required maxlength="200" value="{{ values.get('title', '') }}" placeholder="e.g., Kitchen faucet dripping">
+
+    <label for="description">Tell us more</label>
+    <textarea id="description" name="description" required maxlength="4000">{{ values.get('description', '') }}</textarea>
+
+    <label for="urgency">How urgent is it?</label>
+    <select id="urgency" name="urgency">
+      {% for value, text in urgency %}
+        <option value="{{ value }}" {% if values.get('urgency', 'Normal') == value %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="permission_to_enter">May we enter when you're not home?</label>
+    <select id="permission_to_enter" name="permission_to_enter">
+      <option value="">Choose one</option>
+      {% for v in ['Yes', 'No', 'Call first'] %}
+        <option {% if values.get('permission_to_enter') == v %}selected{% endif %}>{{ v }}</option>
+      {% endfor %}
+    </select>
+
+    <div class="row">
+      <div>
+        <label for="requester_name">Your name</label>
+        <input id="requester_name" type="text" name="requester_name" required value="{{ values.get('requester_name', '') }}">
+      </div>
+      <div>
+        <label for="requester_email">Email (we'll send updates here)</label>
+        <input id="requester_email" type="email" name="requester_email" required value="{{ values.get('requester_email', '') }}">
+      </div>
+    </div>
+    <label for="requester_phone">Phone (optional)</label>
+    <input id="requester_phone" type="tel" name="requester_phone" value="{{ values.get('requester_phone', '') }}">
+
+    {# Hidden from people; bots tend to fill it in. #}
+    <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+      <label for="website">Leave this empty</label>
+      <input id="website" type="text" name="website" tabindex="-1" autocomplete="off">
+    </div>
+
+    <button type="submit">Send request</button>
+  </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker with context %}
+{% block title %}Archive{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Archive</h1>
+    <div class="muted">Deleted records. They no longer appear on any other screen. Each keeps its field values here and its history in the audit log.</div>
+  </div>
+</div>
+<section class="card">
+  {% if page.items %}
+  {{ columns_picker('archive', column_choices, shown, request.full_path) }}
+<div class="table-wrap"><table>
+    <tr>{{ sort_headers(headers) }}</tr>
+    {% for a in page.items %}
+    <tr>
+      {% for key in shown %}
+        {% if key == 'deleted' %}<td>{{ a.archived_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        {% elif key == 'by' %}<td>{{ names.get(a.archived_by_id, 'System') }}</td>
+        {% elif key == 'record' %}<td><a href="{{ url_for('main.archive_detail', archive_id=a.id) }}">{{ a.label }}</a></td>
+        {% elif key == 'table' %}<td>{{ a.table_name }}</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+
+  {{ pager(page) }}
+  {% else %}
+    <p class="empty">Nothing has been deleted.</p>
+  {% endif %}
+</section>
+{% endblock %}

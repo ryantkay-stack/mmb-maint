@@ -1,0 +1,466 @@
+{% extends "base.html" %}
+{% from "_macros.html" import codes_card with context %}
+{% from "_macros.html" import files_panel with context %}
+{% from "_macros.html" import priority_badge, crumbs with context %}
+{% block title %}{{ wo.number }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ wo.number }} · {{ wo.title }}</h1>
+    {{ priority_badge(wo.priority) }}
+    <span class="badge">{{ wo.classification.value }}</span>
+    <span class="badge {{ 'completed' if wo.status == 'Completed' }}">{{ wo.status }}</span>
+    {% if wo.source_pm_schedule_id %}<span class="badge">From PM schedule</span>{% endif %}
+  </div>
+  <a class="button secondary" href="{{ url_for('main.work_orders') }}">Back to list</a>
+  {% if can_edit %}
+    <a class="button secondary" href="{{ url_for('main.edit_work_order', wo_id=wo.id) }}">Edit</a>
+  {% endif %}
+</div>
+
+<div class="two">
+  <div>
+    <nav class="tabs" aria-label="Work order sections">
+      <a href="#tab-details" class="active">Details</a>
+      <a href="#tab-checklist">Checklist</a>
+      <a href="#tab-time">Time</a>
+      {% if can_costs %}
+      <a href="#tab-parts">Parts</a>
+      <a href="#tab-vendor">Vendor invoices</a>
+      <a href="#tab-misc">Miscellaneous costs</a>
+      {% endif %}
+      <a href="#tab-documents">Photos and documents</a>
+    </nav>
+
+    <div class="tabpanel" id="tab-details">
+    <section class="card">
+      <h2>Details</h2>
+      <dl class="kv">
+        <dt>Location</dt>
+        <dd>{{ crumbs(path) }}</dd>
+        <dt>Assets</dt>
+        <dd>
+          {% for a in wo.assets %}<a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a>{% if not loop.last %}, {% endif %}{% else %}None{% endfor %}
+        </dd>
+        <dt>Occupancy when created</dt><dd>{{ wo.occupancy_at_creation or 'Not recorded' }}</dd>
+        <dt>Requested by</dt><dd>{{ wo.requested_by or '' }}{% if wo.request_source %} ({{ wo.request_source.value }}){% endif %}</dd>
+        <dt>Due</dt><dd>{{ wo.due_date or 'Not set' }}</dd>
+        <dt>Started</dt><dd>{{ wo.started_at.strftime('%Y-%m-%d %H:%M') if wo.started_at else '' }}</dd>
+        <dt>Completed</dt><dd>{{ wo.completed_at.strftime('%Y-%m-%d %H:%M') if wo.completed_at else '' }}</dd>
+        <dt>Description</dt><dd>{{ wo.description or '' }}</dd>
+        <dt>Failure coding</dt>
+        <dd>
+          {{ wo.condition.value if wo.condition else 'Condition not coded' }} /
+          {{ wo.failure_mode.value if wo.failure_mode else 'failure not coded' }} /
+          {{ wo.action.value if wo.action else 'action not coded' }}
+        </dd>
+        {% if wo.occupancy_at_creation == 'Leased' and wo.tenant_entry_notes %}
+        <dt>Tenant access notes</dt><dd>{{ wo.tenant_entry_notes }}</dd>
+        {% endif %}
+        <dt>Safety flags</dt><dd>{{ wo.safety_flags or 'None' }}</dd>
+        <dt>Permit</dt><dd>{{ ('Required: ' ~ (wo.permit_number or 'number not entered')) if wo.permit_required else 'Not required' }}</dd>
+        {% if wo.completion_notes %}
+        <dt>Work done</dt><dd>{{ wo.completion_notes }}</dd>
+        {% endif %}
+        {% if wo.signed_off_by_id %}
+        <dt>Signed off</dt><dd>{{ wo.signed_off_at.strftime('%Y-%m-%d %H:%M') }}</dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if can_costs %}
+    <section class="card" id="costs">
+      <h2>Costs <span class="muted">(${{ '%.2f'|format(cost_total) }} total)</span></h2>
+      <div class="costgrid">
+        <div><span class="muted small">Labor</span><strong>${{ '%.2f'|format(labor_total) }}</strong></div>
+        <div><span class="muted small">Vendors</span><strong>${{ '%.2f'|format(vendor_total) }}</strong></div>
+        <div><span class="muted small">Miscellaneous</span><strong>${{ '%.2f'|format(misc_total) }}</strong></div>
+        <div><span class="muted small">Parts</span><strong>${{ '%.2f'|format(parts_total) }}</strong></div>
+        <div class="costtotal"><span class="muted small">Total</span><strong>${{ '%.2f'|format(cost_total) }}</strong></div>
+      </div>
+    </section>
+    {% endif %}
+
+    {{ codes_card('work_order', wo) }}
+    </div>
+
+    <div class="tabpanel" id="tab-checklist">
+    <section class="card" id="checklist">
+      <h2>Checklist</h2>
+      {% if wo.checklist_items %}
+      <div class="table-wrap"><table>
+        <tr><th>#</th><th>Item</th><th>Done</th><th>Notes</th></tr>
+        {% for item in wo.checklist_items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ item.description }}</td>
+          <td>
+            {% if can_edit and wo.status != 'Completed' %}
+              <form method="post" action="{{ url_for('main.checklist_result', wo_id=wo.id, item_id=item.id) }}" class="inline">
+                <label class="check"><input type="checkbox" name="done" value="1" {% if item.result %}checked{% endif %} onchange="this.form.submit()" aria-label="Done: {{ item.description }}"> Done</label>
+              </form>
+            {% else %}
+              {{ 'Done' if item.result else 'Not done' }}
+            {% endif %}
+          </td>
+          <td>{{ item.notes or '' }}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      <p class="muted">Tick each item as it is done. Every item must be ticked before the work order can be completed.</p>
+      {% else %}
+        <p class="empty">No checklist on this work order.</p>
+      {% endif %}
+      {% if can_edit and wo.status != 'Completed' and not wo.checklist_items %}
+        {% if checklist_templates %}
+        <form method="post" action="{{ url_for('main.add_work_order_checklist', wo_id=wo.id) }}" class="inline">
+          <label for="template_id">Add a checklist</label>
+          <select id="template_id" name="template_id">
+            {% for t in checklist_templates %}<option value="{{ t.id }}">{{ t.name }} ({{ t.items|length }} items)</option>{% endfor %}
+          </select>
+          <button type="submit" class="secondary small">Add checklist</button>
+        </form>
+        {% else %}
+        <p class="muted small">No checklists are set up for this property. <a href="{{ url_for('main.checklists') }}">Create one</a>.</p>
+        {% endif %}
+      {% endif %}
+    </section>
+    </div>
+
+    <div class="tabpanel" id="tab-time">
+    <section class="card" id="time">
+      <h2>Time <span class="muted">({{ '%d h %02d m' % (total_minutes // 60, total_minutes % 60) }} · {{ '%.2f' % (total_minutes / 60) }} h total)</span></h2>
+      {% if wo.time_entries %}
+      <div class="table-wrap"><table>
+        <tr><th>Date</th><th>Person</th><th>Hours</th><th>Start – end</th><th>Notes</th><th></th></tr>
+        {% for t in wo.time_entries %}
+        <tr>
+          <td>{{ t.work_date }}</td>
+          <td>{{ t.user.display_name if t.user else '' }}</td>
+          <td>{% if t.running %}<span class="badge running">Running</span>{% else %}{{ '%.2f' % t.hours }}{% endif %}</td>
+          <td class="small muted">{% if t.started_at %}{{ t.started_at.strftime('%H:%M') }} – {{ t.ended_at.strftime('%H:%M') if t.ended_at else 'now' }}{% else %}Typed in{% endif %}</td>
+          <td>{{ t.notes or '' }}</td>
+          <td>{% if not t.running and (t.user_id == g.user.id or g.user.role in ('Administrator', 'Manager')) %}
+            <details><summary class="small">Change</summary>
+              <form method="post" action="{{ url_for('main.edit_time_entry', wo_id=wo.id, entry_id=t.id) }}">
+                <label for="te-d-{{ t.id }}">Date</label><input id="te-d-{{ t.id }}" type="date" name="work_date" value="{{ t.work_date }}" required>
+                <label for="te-h-{{ t.id }}">Hours</label><input id="te-h-{{ t.id }}" type="number" step="0.25" min="0.25" max="24" name="hours" value="{{ '%.2f' % t.hours }}" required>
+                <label for="te-n-{{ t.id }}">Notes</label><input id="te-n-{{ t.id }}" type="text" name="notes" value="{{ t.notes or '' }}">
+                <button type="submit" class="secondary small">Save</button>
+              </form>
+              <form method="post" action="{{ url_for('main.delete_time_entry', wo_id=wo.id, entry_id=t.id) }}" class="inline">
+                <button type="submit" class="danger small">Delete</button>
+              </form>
+            </details>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}
+        <p class="empty">No time recorded yet.</p>
+      {% endif %}
+      {% if can_edit %}
+      <h3 class="subhead">Add time by typing it in</h3>
+      <form method="post" action="{{ url_for('main.add_time_entry', wo_id=wo.id) }}">
+        <div class="row">
+          <div><label for="work_date">Date</label><input id="work_date" type="date" name="work_date" value="{{ today }}"></div>
+          <div>
+            <label for="hours">Hours (decimal)</label>
+            <input id="hours" type="number" min="0.02" max="24" step="0.01" name="hours" placeholder="e.g., 1.5 or 0.25 for 15 min" required>
+          </div>
+        </div>
+        <label for="time_notes">Notes</label>
+        <input id="time_notes" type="text" name="notes">
+        <button type="submit" class="secondary">Add time</button>
+      </form>
+      {% endif %}
+    </section>
+    {% if can_costs %}
+    <section class="card">
+      <h2>Labor by person</h2>
+      {% if labor_rows %}
+      <div class="table-wrap"><table>
+        <tr><th>Person</th><th>Hours</th><th>Cost</th></tr>
+        {% for r in labor_rows %}
+        <tr><td>{{ r.name }}{% if r.unrated %} <span class="warn small">no rate set</span>{% endif %}</td><td>{{ '%.2f'|format(r.minutes / 60) }}</td><td>${{ '%.2f'|format(r.cost) }}</td></tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="empty">No labor logged yet.</p>{% endif %}
+
+    </section>
+    {% endif %}
+    </div>
+
+    {% if can_costs %}
+    <div class="tabpanel" id="tab-parts">
+    <section class="card">
+      <h2>Parts</h2>
+      <h3 class="subhead">Parts used</h3>
+      {% if parts %}
+      <div class="table-wrap"><table>
+        <tr><th>Part</th><th>Qty</th><th>Each</th><th>Total</th><th></th></tr>
+        {% for p in parts %}
+        <tr>
+          <td>{{ p.part_name }}{% if p.notes %} <span class="muted small">{{ p.notes }}</span>{% endif %}</td>
+          <td>{{ '%g'|format(p.quantity) }}</td>
+          <td>${{ '%.2f'|format(p.unit_cost) }}</td>
+          <td>${{ '%.2f'|format(p.total) }}</td>
+          <td>{% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+            <form method="post" action="{{ url_for('main.delete_work_order_part', wo_id=wo.id, part_id=p.id) }}" class="inline" onsubmit="return confirm('Remove this part?')">
+              <button type="submit" class="secondary small">Remove</button>
+            </form>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="empty">No parts logged yet.</p>{% endif %}
+      {% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+      <form method="post" action="{{ url_for('main.add_work_order_part', wo_id=wo.id) }}" class="costline-form">
+        <h3 class="subhead">Add a part</h3>
+        <div class="row">
+          <div><label for="p_name">Part</label><input id="p_name" type="text" name="part_name" required></div>
+          <div><label for="p_qty">Quantity</label><input id="p_qty" type="number" min="0.01" step="0.01" name="quantity" value="1" required></div>
+          <div><label for="p_cost">Cost each ($)</label><input id="p_cost" type="number" min="0" step="0.01" name="unit_cost" required></div>
+        </div>
+        {% set places = inventory_places(wo.property_id) %}
+        {% if places %}
+        <label for="p_stock">Taken from inventory (optional)</label>
+        <select id="p_stock" name="stock_id">
+          <option value="">Not from inventory</option>
+          {% for s in places %}
+          <option value="{{ s.id }}">{{ s.item.name }}{% if s.item.item_number %} ({{ s.item.item_number }}){% endif %} · {{ s.location.name if s.location else 'no room set' }}{% if s.row or s.bin %} · row {{ s.row or '-' }}, bin {{ s.bin or '-' }}{% endif %} · {{ '%g'|format(s.quantity) }} on hand</option>
+          {% endfor %}
+        </select>
+        <p class="muted small">Using a stock place takes the quantity out of inventory. Deleting the part puts it back.</p>
+        {% endif %}
+        <button type="submit" class="secondary">Add part</button>
+      </form>
+      {% endif %}
+
+    </section>
+    </div>
+    {% endif %}
+
+    {% if can_costs %}
+    <div class="tabpanel" id="tab-vendor">
+    <section class="card">
+      <h2>Vendor invoices</h2>
+      {% set vendor_lines = cost_lines|selectattr('kind', 'equalto', 'Vendor')|list %}
+      {% if vendor_lines %}
+      <div class="table-wrap"><table>
+        <tr><th>Date</th><th>Vendor</th><th>Description</th><th>Invoice</th><th>Amount</th><th></th></tr>
+        {% for c in vendor_lines %}
+        <tr>
+          <td>{{ c.cost_date }}</td>
+          <td>{{ c.vendor.company_name if c.vendor else '' }}</td>
+          <td>{{ c.description }}{% if c.charge_status %} <span class="badge">Charged to {{ c.charge_to }} · {{ c.charge_status }}</span>{% endif %}</td>
+          <td>{{ c.invoice_number or '' }}</td>
+          <td>${{ '%.2f'|format(c.amount) }}</td>
+          <td>{% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+            <form method="post" action="{{ url_for('main.delete_work_order_cost', wo_id=wo.id, cost_id=c.id) }}" class="inline" onsubmit="return confirm('Remove this cost?')">
+              <button type="submit" class="secondary small">Remove</button>
+            </form>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="empty">No vendor invoices yet.</p>{% endif %}
+      {% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+      <div class="costline-form">
+        <form method="post" action="{{ url_for('main.add_work_order_cost', wo_id=wo.id) }}">
+          <h3 class="subhead">Add a vendor invoice</h3>
+          <input type="hidden" name="kind" value="Vendor">
+          <div class="row">
+            <div>
+              <label for="vendor_id">Vendor</label>
+              <select id="vendor_id" name="vendor_id" required>
+                <option value="">Choose a vendor</option>
+                {% for v in cost_vendors %}<option value="{{ v.id }}">{{ v.company_name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div><label for="v_amount">Amount ($)</label><input id="v_amount" type="number" min="0.01" step="0.01" name="amount" required></div>
+          </div>
+          <div class="row">
+            <div><label for="v_date">Date</label><input id="v_date" type="date" name="cost_date" value="{{ today }}"></div>
+            <div><label for="v_inv">Invoice number</label><input id="v_inv" type="text" name="invoice_number"></div>
+          </div>
+          <label for="v_desc">Description</label>
+          <input id="v_desc" type="text" name="description" required placeholder="e.g., Compressor replacement, parts and labor">
+          <div class="row">
+            <div><label><input type="checkbox" name="chargeable" value="on"> Charge to a tenant or lease</label></div>
+            <div><label for="v_charge_to">Charge to</label><input id="v_charge_to" type="text" name="charge_to" placeholder="Tenant name or lease"></div>
+          </div>
+          <button type="submit" class="secondary">Add vendor invoice</button>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+    </div>
+    {% endif %}
+
+    {% if can_costs %}
+    <div class="tabpanel" id="tab-misc">
+    <section class="card">
+      <h2>Miscellaneous costs</h2>
+      {% set misc_lines = cost_lines|selectattr('kind', 'equalto', 'Misc')|list %}
+      {% if misc_lines %}
+      <div class="table-wrap"><table>
+        <tr><th>Date</th><th>Description</th><th>Charged</th><th>Amount</th><th></th></tr>
+        {% for c in misc_lines %}
+        <tr>
+          <td>{{ c.cost_date }}</td>
+          <td>{{ c.description }}</td>
+          <td>{% if c.charge_status %}<span class="badge">Charged to {{ c.charge_to }} · {{ c.charge_status }}</span>{% else %}Not charged{% endif %}</td>
+          <td>${{ '%.2f'|format(c.amount) }}</td>
+          <td>{% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+            <form method="post" action="{{ url_for('main.delete_work_order_cost', wo_id=wo.id, cost_id=c.id) }}" class="inline" onsubmit="return confirm('Remove this cost?')">
+              <button type="submit" class="secondary small">Remove</button>
+            </form>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="empty">No miscellaneous costs yet.</p>{% endif %}
+      {% if can_edit and g.user.role in ('Administrator', 'Manager') %}
+      <div class="costline-form">
+        <form method="post" action="{{ url_for('main.add_work_order_cost', wo_id=wo.id) }}" style="margin-top:14px">
+          <h3 class="subhead">Add a miscellaneous cost</h3>
+          <input type="hidden" name="kind" value="Misc">
+          <div class="row">
+            <div><label for="m_amount">Amount ($)</label><input id="m_amount" type="number" min="0.01" step="0.01" name="amount" required></div>
+            <div><label for="m_date">Date</label><input id="m_date" type="date" name="cost_date" value="{{ today }}"></div>
+          </div>
+          <label for="m_desc">Description</label>
+          <input id="m_desc" type="text" name="description" required placeholder="e.g., Replacement filter from hardware store">
+          <div class="row">
+            <div><label><input type="checkbox" name="chargeable" value="on"> Charge to a tenant or lease</label></div>
+            <div><label for="m_charge_to">Charge to</label><input id="m_charge_to" type="text" name="charge_to" placeholder="Tenant name or lease"></div>
+          </div>
+          <button type="submit" class="secondary">Add miscellaneous cost</button>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+    </div>
+    {% endif %}
+
+    <div class="tabpanel" id="tab-documents">
+    {{ files_panel('work_order', wo.id, documents, can_edit) }}
+    </div>
+  </div>
+
+  <div>
+    {% if can_edit %}
+    <section class="card timer-card" id="timer">
+      <h2>Timer</h2>
+      {% if my_timer_here %}
+        <p>Running since <strong>{{ my_timer_here.started_at.strftime('%H:%M') }}</strong>
+           · <span id="elapsed" data-started="{{ my_timer_here.started_at.isoformat() }}">…</span></p>
+        <form method="post" action="{{ url_for('main.stop_timer', wo_id=wo.id) }}">
+          <button type="submit" class="timer-end">End</button>
+        </form>
+      {% elif my_timer_elsewhere %}
+        <p class="muted">You have a timer running on {{ my_timer_elsewhere.work_order.number }}. End it there before starting this one.</p>
+        <a class="button secondary" href="{{ url_for('main.work_order_detail', wo_id=my_timer_elsewhere.work_order_id) }}">Go to {{ my_timer_elsewhere.work_order.number }}</a>
+      {% else %}
+        <form method="post" action="{{ url_for('main.start_timer', wo_id=wo.id) }}">
+          <button type="submit" class="timer-start">Start</button>
+        </form>
+      {% endif %}
+      <p class="muted small">Press Start when you begin work and End when you finish. The hours are worked out for you and added to the time list. You can add more than one entry, and add time by typing it in too.</p>
+    </section>
+    {% endif %}
+
+    {% if can_edit %}
+    <section class="card">
+      <h2>Status</h2>
+      <form method="post" action="{{ url_for('main.change_status', wo_id=wo.id) }}">
+        <label for="status">Set status</label>
+        <select id="status" name="status">
+          {% for s in statuses %}<option {% if s == wo.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <label for="reason">Reason (required when reopening a completed work order)</label>
+        <textarea id="reason" name="reason"></textarea>
+        <button type="submit" class="secondary">Update status</button>
+      </form>
+    </section>
+
+    {% if wo.status not in ['Completed', 'Cancelled'] %}
+    <section class="card">
+      <h2>Complete</h2>
+      <form method="post" action="{{ url_for('main.complete_work_order', wo_id=wo.id) }}">
+        <label for="completion_notes">Work done (required)</label>
+        <textarea id="completion_notes" name="completion_notes" required></textarea>
+        <label class="check"><input type="checkbox" name="signed_off"> I verified this work</label>
+        <button type="submit">Mark completed</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>Assignment</h2>
+      {% set current = wo.assignments | selectattr('unassigned_at', 'none') | list %}
+      <p>
+        {% for a in current %}
+          <span class="badge">{{ a.assignee_type }}</span>
+        {% else %}
+          <span class="muted">Unassigned</span>
+        {% endfor %}
+      </p>
+      <form method="post" action="{{ url_for('main.assign_work_order', wo_id=wo.id) }}">
+        <label for="assignee">Reassign to</label>
+        <select id="assignee" name="assignee">
+          {% for value, label in assignee_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="secondary">Assign</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>History</h2>
+      {% if history %}
+        {% for h in history %}
+          <div style="margin-bottom:10px">
+            <div class="muted">{{ h.changed_at.strftime('%Y-%m-%d %H:%M') }} · {{ h.action }}{% if h.reason %} · reason: {{ h.reason }}{% endif %}</div>
+            <pre class="history">{{ h.changed_fields }}</pre>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty">No changes recorded.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var el = document.getElementById('elapsed');
+  if (!el) return;
+  var started = new Date(el.getAttribute('data-started'));
+  function tick() {
+    var mins = Math.floor((Date.now() - started.getTime()) / 60000);
+    var h = Math.floor(mins / 60), m = mins % 60;
+    el.textContent = h + ' h ' + (m < 10 ? '0' : '') + m + ' m so far';
+  }
+  tick();
+  setInterval(tick, 30000);
+})();
+</script>
+<script>
+(function () {
+  // Tabs on the work order: one panel shows at a time, chosen by the link you pick or the page's #hash.
+  // Without JavaScript every panel simply stays on the page.
+  var links = document.querySelectorAll('.tabs a[href^="#tab-"]');
+  function show(hash) {
+    var wanted = (hash || '').replace('#', '');
+    var panel = document.getElementById(wanted);
+    if (!panel || !panel.classList.contains('tabpanel')) { wanted = 'tab-details'; }
+    document.querySelectorAll('.tabpanel').forEach(function (p) { p.hidden = p.id !== wanted; });
+    links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + wanted); });
+  }
+  window.addEventListener('hashchange', function () { show(location.hash); });
+  show(location.hash);
+})();
+</script>
+{% endblock %}

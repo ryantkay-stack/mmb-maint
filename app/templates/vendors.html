@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker with context %}
+{% block title %}Vendors{% endblock %}
+{% block content %}
+<h1>Vendors</h1>
+<div class="two">
+  <section class="card">
+    {% if vendors %}
+    {{ columns_picker('vendors', column_choices, shown, request.full_path) }}
+{% if vendors and g.user.role in ('Administrator', 'Manager') %}
+<form method="post" action="{{ url_for('main.save_list', list_key='vendors') }}" id="vendorlist">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <div class="bulkbar">
+    <span class="small"><strong>Bulk change selected:</strong></span>
+    <select name="bulk_status" aria-label="Set status for selected">
+      <option value="">Status…</option>
+      {% for s in statuses %}<option>{{ s }}</option>{% endfor %}
+    </select>
+    <button type="submit">Save changes</button>
+  </div>
+{% endif %}
+<div class="table-wrap"><table>
+  <tr>{% if vendors and g.user.role in ('Administrator', 'Manager') %}<th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#vendorlist input[name=ids]').forEach(function(c){ c.checked = this.checked; }, this)"></th>{% endif %}{{ sort_headers(headers) }}</tr>
+  {% for v in vendors %}
+  <tr>
+    {% if g.user.role in ('Administrator', 'Manager') %}<td><input type="checkbox" name="ids" value="{{ v.id }}" aria-label="Select {{ v.company_name }}"><input type="hidden" name="rows" value="{{ v.id }}"></td>{% endif %}
+    {% for key in shown %}
+      {% if key == 'company' %}<td><a href="{{ url_for('main.vendor_detail', vendor_id=v.id) }}">{{ v.company_name }}</a></td>
+      {% elif key == 'contact' %}<td>{{ v.contact_name or '' }}</td>
+      {% elif key == 'trades' %}<td>{{ v.trades | map(attribute='value') | join(', ') }}</td>
+      {% elif key == 'license' %}<td>{% if g.user.role in ('Administrator', 'Manager') %}<input type="date" name="inline_license_expires_{{ v.id }}" value="{{ v.license_expires or '' }}" aria-label="License expires for {{ v.company_name }}">{% else %}{{ v.license_expires or '' }}{% endif %}</td>
+      {% elif key == 'insurance' %}<td>{% if g.user.role in ('Administrator', 'Manager') %}<input type="date" name="inline_insurance_expires_{{ v.id }}" value="{{ v.insurance_expires or '' }}" aria-label="Insurance expires for {{ v.company_name }}">{% else %}{{ v.insurance_expires or '' }}{% endif %}</td>
+      {% elif key == 'status' %}<td>{% if g.user.role in ('Administrator', 'Manager') %}<select name="inline_status_{{ v.id }}" aria-label="Status for {{ v.company_name }}">{% for s in statuses %}<option {% if s == v.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% else %}{{ v.status }}{% endif %}</td>
+      {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table></div>
+{% if vendors and g.user.role in ('Administrator', 'Manager') %}</form>{% endif %}
+
+    {{ pager(page) }}
+    {% else %}
+      <p class="empty">No vendors yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Add vendor</h2>
+    <form method="post" action="{{ url_for('main.create_vendor') }}">
+      <label for="company_name">Company</label>
+      <input id="company_name" type="text" name="company_name" required>
+      <label for="vp-new">Used at (none selected means every property)</label>
+      <select id="vp-new" name="property_ids" multiple>
+        {% for p in all_properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <label for="contact_name">Contact</label>
+      <input id="contact_name" type="text" name="contact_name">
+      <div class="row">
+        <div><label for="phone">Phone</label><input id="phone" type="text" name="phone"></div>
+        <div><label for="email">Email</label><input id="email" type="email" name="email"></div>
+      </div>
+      <label for="trade_ids">Trades (hold Ctrl or Cmd to pick several)</label>
+      <select id="trade_ids" name="trade_ids" multiple size="6">
+        {% for t in trades %}<option value="{{ t.id }}">{{ t.value }}</option>{% endfor %}
+      </select>
+      <div class="row">
+        <div><label for="license_number">License number</label><input id="license_number" type="text" name="license_number"></div>
+        <div><label for="license_expires">License expires</label><input id="license_expires" type="date" name="license_expires"></div>
+        <div><label for="insurance_expires">Insurance expires</label><input id="insurance_expires" type="date" name="insurance_expires"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="w9_on_file"> W-9 on file</label>
+      <button type="submit">Add vendor</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Audit log</h1>
+    <div class="muted">Every change to a record, field by field. Newest first.</div>
+  </div>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="table">Table</label>
+      <select id="table" name="table" onchange="this.form.submit()">
+        <option value="">All tables</option>
+        {% for t in tables %}<option value="{{ t }}" {% if t == table %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="person">Who</label>
+      <select id="person" name="person" onchange="this.form.submit()">
+        <option value="">Everyone</option>
+        {% for uid, name in users %}<option value="{{ uid }}" {% if uid == person %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if record %}<input type="hidden" name="record" value="{{ record }}">{% endif %}
+  </form>
+</div>
+
+<section class="card">
+  {% if record %}<p class="small">Showing one record. <a href="{{ url_for('main.audit_log') }}">Show everything</a></p>{% endif %}
+  {% if lines %}
+  {{ columns_picker('audit_log', column_choices, shown, request.full_path) }}
+<div class="table-wrap"><table>
+    <tr>{{ sort_headers(headers) }}</tr>
+    {% for l in lines %}
+    <tr>
+      {% for key in shown %}
+        {% if key == 'when' %}<td>{{ l.when.strftime('%Y-%m-%d %H:%M') }}</td>
+        {% elif key == 'who' %}<td>{{ l.who }}</td>
+        {% elif key == 'record' %}<td><a href="{{ url_for('main.audit_log', record=l.record_id) }}">{{ l.record }}</a></td>
+        {% elif key == 'table' %}<td>{{ l.table }}</td>
+        {% elif key == 'field' %}<td>{{ l.field }}</td>
+        {% elif key == 'old' %}<td class="small">{{ l.old }}</td>
+        {% elif key == 'new' %}<td class="small">{{ l.new }}{% if l.archive_id %} · <a href="{{ url_for('main.archive_detail', archive_id=l.archive_id) }}">open archive</a>{% endif %}</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+
+  {{ pager(page) }}
+  {% else %}
+    <p class="empty">No changes match.</p>
+  {% endif %}
+</section>
+{% endblock %}

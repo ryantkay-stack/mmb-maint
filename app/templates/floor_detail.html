@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_edit.html" import place_edit, delete_card with context %}
+{% from "_macros.html" import files_panel with context %}
+{% from "_macros.html" import wo_table, crumbs with context %}
+{% block title %}{{ floor.name }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div><h1>{{ floor.name }}</h1><div class="muted">{{ units|length }} units · {{ rooms|length }} common rooms</div></div>
+  {% if can_edit %}<a class="button" href="{{ url_for('main.new_work_order', where='floor:' ~ floor.id) }}">New work order</a>{% endif %}
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Units on this floor</h2>
+      {% if units %}
+      <div class="table-wrap"><table>
+        <tr><th>Unit</th><th>Occupancy</th><th>Open work</th></tr>
+        {% for u in units %}
+        <tr>
+          <td><a href="{{ url_for('main.unit_detail', unit_id=u.id) }}">Unit {{ u.unit_number }}</a></td>
+          <td>{{ u.occupancy_status }}</td>
+          <td>{{ open_by_unit.get(u.id, 0) }}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="empty">No units on this floor.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>Common rooms</h2>
+      {% if rooms %}
+      <ul>{% for r in rooms %}<li><a href="{{ url_for('main.room_detail', room_id=r.id) }}">{{ r.name }}</a> <span class="muted">{{ r.location_type }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No common rooms recorded.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>Work orders</h2>
+      {{ wo_table(orders, 'No work orders for this floor.') }}
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Floor equipment</h2>
+      {% if assets %}
+      <ul>{% for a in assets %}<li><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No equipment at floor level.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>PM schedules</h2>
+      {% if schedules %}
+      <ul>{% for s in schedules %}<li>{{ s.name }} · next {{ s.next_due_date }}</li>{% endfor %}</ul>
+      {% else %}<p class="empty">No schedules at floor level.</p>{% endif %}
+    </section>
+    {{ files_panel('floor', floor.id, documents, can_edit) }}
+  </div>
+</div>
+{% if g.user.role in ('Administrator', 'Manager') %}
+<div class="two">
+  {{ place_edit('floor', floor) }}
+  {{ delete_card('floor', floor.id, 'floor') }}
+</div>
+{% endif %}
+{% endblock %}

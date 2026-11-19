@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scope_select with context %}
+{% block title %}Code not linked{% endblock %}
+{% block content %}
+<h1>This code isn't linked yet</h1>
+<p>Code: <code>{{ value }}</code></p>
+
+{% if not can_link %}
+<section class="card">
+  <p>Only a manager or administrator can link codes or create records from a scan. Ask one to do it.</p>
+  <p><a href="{{ url_for('main.scan') }}">Scan another code</a></p>
+</section>
+{% else %}
+<section class="card">
+  <h2>Link to a record that already exists</h2>
+  <form method="post" action="{{ url_for('main.scan_link') }}">
+    <input type="hidden" name="code" value="{{ value }}">
+    <label for="target">Record</label>
+    <select id="target" name="target" required>
+      <option value="">Choose a record</option>
+      {% for group, options in targets %}
+        {% if options %}
+        <optgroup label="{{ group }}">
+          {% for val, label in options %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+        </optgroup>
+        {% endif %}
+      {% endfor %}
+    </select>
+    <button type="submit">Link code</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Create a new record with this code</h2>
+  <details open>
+    <summary>New asset</summary>
+    <form method="post" action="{{ url_for('main.scan_create') }}">
+      <input type="hidden" name="kind" value="asset">
+      <input type="hidden" name="code" value="{{ value }}">
+      <label for="a-name">Name</label>
+      <input id="a-name" name="name" type="text" required>
+      <label for="a-type">Asset type</label>
+      <select id="a-type" name="asset_type_id" required>
+        {% for o in asset_types %}<option value="{{ o.id }}">{{ o.value }}</option>{% endfor %}
+      </select>
+      {{ scope_select('where', scopes, required=True) }}
+      <button type="submit">Create asset and link code</button>
+    </form>
+  </details>
+  <details>
+    <summary>New room or area</summary>
+    <form method="post" action="{{ url_for('main.scan_create') }}">
+      <input type="hidden" name="kind" value="location">
+      <input type="hidden" name="code" value="{{ value }}">
+      <label for="l-name">Name</label>
+      <input id="l-name" name="name" type="text" required>
+      <label for="l-type">Type</label>
+      <input id="l-type" name="location_type" type="text" value="Room">
+      {{ scope_select('where', floor_unit_scopes, required=True, label='On a floor or inside a unit') }}
+      <button type="submit">Create room and link code</button>
+    </form>
+  </details>
+  <details>
+    <summary>New inventory item</summary>
+    <form method="post" action="{{ url_for('main.scan_create') }}">
+      <input type="hidden" name="kind" value="inventory">
+      <input type="hidden" name="code" value="{{ value }}">
+      <label for="i-prop">Property</label>
+      <select id="i-prop" name="property_id" required>
+        {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <label for="i-name">Name</label>
+      <input id="i-name" name="name" type="text" required>
+      <label for="i-num">Item number</label>
+      <input id="i-num" name="item_number" type="text">
+      <label for="i-desc">Description</label>
+      <textarea id="i-desc" name="description"></textarea>
+      <button type="submit">Create item and link code</button>
+    </form>
+  </details>
+  <details>
+    <summary>New work order</summary>
+    <p class="muted small">Opens the work order form with this code attached to the new work order.</p>
+    <p><a class="button" href="{{ url_for('main.new_work_order', code=value) }}">Create a work order with this code</a></p>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

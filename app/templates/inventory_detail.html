@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_macros.html" import codes_card with context %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('main.inventory') }}">Inventory</a> <span class="sep">/</span> {{ property_name }}</div>
+<div class="toolbar">
+  <div>
+    <h1>{{ item.name }}</h1>
+    <div class="muted">Item number {{ item.item_number or 'not set' }}{% if not item.active %} · inactive{% endif %}</div>
+  </div>
+</div>
+
+<section class="card">
+  <div class="costgrid">
+    <div><span class="muted small">On hand, all places</span><strong>{{ '%g'|format(total) }}</strong></div>
+    <div><span class="muted small">Minimum</span><strong>{{ '%g'|format(item.minimum_quantity or 0) }}</strong></div>
+    <div><span class="muted small">Value on hand</span><strong>${{ '%.2f'|format(value) }}</strong></div>
+  </div>
+  {% if item.minimum_quantity and total <= item.minimum_quantity %}<p class="warn">At or below the minimum. Reorder soon.</p>{% endif %}
+  {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Where it's kept</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Room or area</th><th>Row</th><th>Bin</th><th>Quantity</th><th>Unit price</th><th>Line value</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for s in stock %}
+      <tr>
+        <td>{{ s.location.name if s.location else 'Not set' }}</td>
+        <td>{{ s.row or '' }}</td>
+        <td>{{ s.bin or '' }}</td>
+        <td>{{ '%g'|format(s.quantity) }}</td>
+        <td>{% if s.unit_price is not none %}${{ '%.2f'|format(s.unit_price) }}{% endif %}</td>
+        <td>${{ '%.2f'|format((s.quantity or 0) * (s.unit_price or 0)) }}</td>
+        {% if can_edit %}<td><details><summary>Edit</summary>
+          <form method="post" action="{{ url_for('main.update_stock_place', item_id=item.id, stock_id=s.id) }}">
+            <label for="sl-{{ s.id }}">Room or area</label>
+            <select id="sl-{{ s.id }}" name="location_id">
+              <option value="">Not set</option>
+              {% for r in rooms %}<option value="{{ r.id }}" {% if r.id == s.location_id %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+            </select>
+            <label for="sr-{{ s.id }}">Row</label><input id="sr-{{ s.id }}" name="row" type="text" value="{{ s.row or '' }}">
+            <label for="sb-{{ s.id }}">Bin</label><input id="sb-{{ s.id }}" name="bin" type="text" value="{{ s.bin or '' }}">
+            <label for="sp-{{ s.id }}">Unit price</label><input id="sp-{{ s.id }}" name="unit_price" type="number" min="0" step="0.01" value="{{ s.unit_price if s.unit_price is not none else '' }}">
+            <label for="sc-{{ s.id }}">Change in quantity (+ adds, − removes; leave blank for none)</label>
+            <input id="sc-{{ s.id }}" name="change" type="number" step="0.01">
+            <label for="sx-{{ s.id }}">Reason for a quantity change</label>
+            <input id="sx-{{ s.id }}" name="reason" type="text">
+            <button type="submit">Save place</button>
+          </form>
+          <form method="post" action="{{ url_for('main.delete_stock_place', item_id=item.id, stock_id=s.id) }}" class="inline">
+            <button type="submit" class="secondary small">Remove this place</button>
+          </form>
+        </details></td>{% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">Not kept anywhere yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if can_edit %}
+  <h2>Add a place</h2>
+  <form method="post" action="{{ url_for('main.add_stock_place', item_id=item.id) }}">
+    <label for="na-loc">Room or area</label>
+    <select id="na-loc" name="location_id">
+      <option value="">Not set</option>
+      {% for r in rooms %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+    </select>
+    <div class="row">
+      <div><label for="na-row">Row</label><input id="na-row" name="row" type="text"></div>
+      <div><label for="na-bin">Bin</label><input id="na-bin" name="bin" type="text"></div>
+    </div>
+    <div class="row">
+      <div><label for="na-qty">Quantity here</label><input id="na-qty" name="quantity" type="number" min="0" step="0.01" value="0"></div>
+      <div><label for="na-price">Unit price here</label><input id="na-price" name="unit_price" type="number" min="0" step="0.01"></div>
+    </div>
+    <button type="submit">Add place</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if can_edit %}
+<section class="card">
+  <h2>Item details</h2>
+  <form method="post" action="{{ url_for('main.update_inventory', item_id=item.id) }}">
+    <label for="ie-name">Name</label><input id="ie-name" name="name" type="text" required value="{{ item.name }}">
+    <label for="ie-num">Item number</label><input id="ie-num" name="item_number" type="text" value="{{ item.item_number or '' }}">
+    <label for="ie-desc">Description</label><textarea id="ie-desc" name="description">{{ item.description or '' }}</textarea>
+    <label for="ie-min">Minimum quantity across all places</label>
+    <input id="ie-min" name="minimum_quantity" type="number" min="0" step="0.01" value="{{ item.minimum_quantity or 0 }}">
+    <label class="check"><input type="checkbox" name="active" value="1" {% if item.active %}checked{% endif %}> Active</label>
+    <button type="submit">Save details</button>
+  </form>
+</section>
+{% endif %}
+
+{{ codes_card('inventory', item) }}
+{% endblock %}

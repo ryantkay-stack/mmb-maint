@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import period_form, cost_summary, month_table, people_and_vendors %}
+{% block title %}Costs{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Costs</h1>
+    <div class="muted">Labor, vendor invoices, miscellaneous costs and parts, rolled up from work orders.
+      <a href="{{ url_for('main.tenant_charges') }}">Tenant charges</a> · <a href="{{ url_for('main.response_times') }}">Response times</a></div>
+  </div>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="property">Property</label>
+      <select id="property" name="property" onchange="this.form.submit()">
+        <option value="">All my properties</option>
+        {% for p in properties %}<option value="{{ p.id }}" {% if selected == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="period" value="{{ choice.period }}">
+    <input type="hidden" name="from" value="{{ choice.from_value }}">
+    <input type="hidden" name="to" value="{{ choice.to_value }}">
+  </form>
+</div>
+
+<section class="card">
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+</section>
+
+<div class="two">
+  <section class="card">
+    <h2>By property</h2>
+    <div class="table-wrap"><table>
+      <tr><th>Property</th><th>Total</th></tr>
+      {% for p, amount in property_costs %}
+      <tr><td>{{ p.name }}</td><td>${{ '%.2f'|format(amount) }}</td></tr>
+      {% endfor %}
+    </table></div>
+    <h2 style="margin-top:14px">By building</h2>
+    <div class="table-wrap"><table>
+      <tr><th>Building</th><th>Total</th></tr>
+      {% for b, amount in building_costs %}
+      <tr><td>{{ b.name }}</td><td>${{ '%.2f'|format(amount) }}</td></tr>
+      {% else %}<tr><td colspan="2" class="empty">No buildings.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>Month by month</h2>
+    {{ month_table(report) }}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Labor and vendors</h2>
+  {{ people_and_vendors(report) }}
+</section>
+{% endblock %}

@@ -1,0 +1,85 @@
+{# Edit and delete forms for places (property, building, floor, unit, room). #}
+{% macro place_edit(kind, record, floors=none, scopes=none, room_types=none) -%}
+<section class="card" id="edit">
+  <h2>Edit {{ kind }}</h2>
+  {% if kind == 'property' %}
+  <form method="post" action="{{ url_for('main.update_property', property_id=record.id) }}">
+    <label for="e_name">Name</label>
+    <input id="e_name" type="text" name="name" required value="{{ record.name }}">
+    <label for="e_address">Street address</label>
+    <input id="e_address" type="text" name="address" required value="{{ record.address }}">
+    <label class="check"><input type="checkbox" name="active" {% if record.active %}checked{% endif %}> Active (uncheck to hide everywhere)</label>
+    <button type="submit">Save</button>
+  </form>
+  {% elif kind == 'building' %}
+  <form method="post" action="{{ url_for('main.update_building', building_id=record.id) }}">
+    <label for="e_name">Name</label>
+    <input id="e_name" type="text" name="name" required value="{{ record.name }}">
+    <label for="e_year">Year built</label>
+    <input id="e_year" type="number" name="year_built" value="{{ record.year_built or '' }}">
+    <label class="check"><input type="checkbox" name="active" {% if record.active %}checked{% endif %}> Active (uncheck to hide from lists)</label>
+    <button type="submit">Save</button>
+  </form>
+  {% elif kind == 'floor' %}
+  <form method="post" action="{{ url_for('main.update_floor', floor_id=record.id) }}">
+    <div class="row">
+      <div><label for="e_name">Name</label><input id="e_name" type="text" name="name" required value="{{ record.name }}"></div>
+      <div><label for="e_level">Level (sort order)</label><input id="e_level" type="number" name="level" value="{{ record.level if record.level is not none else '' }}"></div>
+    </div>
+    <label class="check"><input type="checkbox" name="active" {% if record.active %}checked{% endif %}> Active (uncheck to hide from lists)</label>
+    <button type="submit">Save</button>
+  </form>
+  {% elif kind == 'unit' %}
+  <form method="post" action="{{ url_for('main.update_unit', unit_id=record.id) }}">
+    <div class="row">
+      <div><label for="e_number">Unit number</label><input id="e_number" type="text" name="unit_number" required value="{{ record.unit_number }}"></div>
+      <div>
+        <label for="e_floor">Floor</label>
+        <select id="e_floor" name="floor_id">
+          {% for f in floors %}<option value="{{ f.id }}" {% if f.id == record.floor_id %}selected{% endif %}>{{ f.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" name="active" {% if record.active %}checked{% endif %}> Active (uncheck to hide from lists)</label>
+    <button type="submit">Save</button>
+  </form>
+  {% elif kind == 'room' %}
+  <form method="post" action="{{ url_for('main.update_room', room_id=record.id) }}">
+    <label for="e_name">Room name</label>
+    <input id="e_name" type="text" name="name" required value="{{ record.name }}">
+    <div class="row">
+      <div>
+        <label for="e_type">Room type</label>
+        <select id="e_type" name="location_type">
+          {% for t in room_types %}<option value="{{ t.value }}" {% if t.value == record.location_type %}selected{% endif %}>{{ t.value }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="e_where">Floor or unit</label>
+        <select id="e_where" name="where">
+          {% set current = ('unit:' ~ record.unit_id) if record.unit_id else ('floor:' ~ record.floor_id) %}
+          {% for value, text in scopes %}<option value="{{ value }}" {% if value == current %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" name="active" {% if record.active %}checked{% endif %}> Active (uncheck to hide from lists)</label>
+    <button type="submit">Save</button>
+  </form>
+  {% endif %}
+</section>
+{%- endmacro %}
+
+{% macro delete_button(kind, record_id, label) -%}
+<form method="post" action="{{ url_for('main.delete_record', kind=kind, record_id=record_id) }}" class="inline-form"
+      onsubmit="return confirm('Delete this {{ label }}? If other records still use it, it will be deactivated instead of deleted.');">
+  <button type="submit" class="danger small">Delete {{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% macro delete_card(kind, record_id, label) -%}
+<section class="card">
+  <h2>Delete {{ label }}</h2>
+  <p class="muted small">Deletes this {{ label }} if nothing refers to it. If anything still uses it, it is deactivated instead, so its history stays intact and it can be reactivated later.</p>
+  {{ delete_button(kind, record_id, label) }}
+</section>
+{%- endmacro %}

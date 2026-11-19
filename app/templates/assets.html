@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, scope_select, sort_headers, columns_picker, list_search with context %}
+{% from "_macros.html" import scope_select %}
+{% block title %}Assets{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Assets</h1>
+  <a class="button secondary small" href="{{ url_for('main.assets') if show_inactive else url_for('main.assets', inactive=1) }}">{{ 'Hide deactivated' if show_inactive else 'Show deactivated' }}</a>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="property">Property</label>
+      <select id="property" name="property" onchange="this.form.submit()">
+        <option value="">All my properties</option>
+        {% for p in properties %}<option value="{{ p.id }}" {% if selected == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+<div class="two">
+  <div class="card">
+    {{ list_search(search, clear_url, 'Search assets by name, make, model, serial number or type') }}
+    {% if assets %}
+    {{ columns_picker('assets', column_choices, shown, request.full_path) }}
+{% set can_edit = g.user.role in ('Administrator', 'Manager') %}
+{% if can_edit %}
+<form method="post" action="{{ url_for('main.save_list', list_key='assets') }}" id="assetlist">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <div class="bulkbar">
+    <span class="small"><strong>Bulk change selected:</strong></span>
+    <label class="small">Inspection due <input type="date" name="bulk_inspection" aria-label="Set inspection due for selected"></label>
+    <button type="submit">Save changes</button>
+  </div>
+{% endif %}
+<div class="table-wrap"><table>
+  <tr>{% if can_edit %}<th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#assetlist input[name=ids]').forEach(function(c){ c.checked = this.checked; }, this)"></th>{% endif %}<th></th>{{ sort_headers(headers) }}</tr>
+  {% for a in assets %}
+  <tr>
+    {% if can_edit %}<td><input type="checkbox" name="ids" value="{{ a.id }}" aria-label="Select {{ a.name }}"><input type="hidden" name="rows" value="{{ a.id }}"></td>{% endif %}
+    <td>{% set t = thumb('asset', a.id) %}{% if t %}<img class="thumb" alt="" loading="lazy" src="{{ url_for('main.download_document', doc_id=t.id, inline=1) }}">{% endif %}</td>
+    {% for key in shown %}
+      {% if key == 'asset' %}<td><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></td>
+      {% elif key == 'type' %}<td>{{ a.asset_type.value }}</td>
+      {% elif key == 'where' %}<td>{% if a.location %}{{ a.location.name }}{% elif a.unit %}Unit {{ a.unit.unit_number }}{% elif a.floor %}{{ a.floor.name }}{% elif a.building %}{{ a.building.name }}{% else %}Property-wide{% endif %}</td>
+      {% elif key == 'install' %}<td>{{ a.install_date or '' }}</td>
+      {% elif key == 'warranty' %}<td>{% if can_edit %}<input type="date" name="inline_warranty_{{ a.id }}" value="{{ a.warranty_expires or '' }}" aria-label="Warranty expires for {{ a.name }}">{% else %}{{ a.warranty_expires or '' }}{% endif %}</td>
+      {% elif key == 'inspection' %}<td>{% if can_edit %}<input type="date" name="inline_inspection_{{ a.id }}" value="{{ a.inspection_due or '' }}" aria-label="Inspection due for {{ a.name }}">{% else %}{{ a.inspection_due or '' }}{% endif %}</td>
+      {% elif key == 'certificate' %}<td>{{ a.certificate_expires or '' }}</td>
+      {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table></div>
+{% if can_edit %}</form>{% endif %}
+
+    {{ pager(page) }}
+    {% else %}
+      <p class="empty">No assets match.</p>
+    {% endif %}
+  </div>
+
+  {% if g.user.role in ('Administrator', 'Manager') %}
+  <section class="card">
+    <h2>Add asset</h2>
+    <form method="post" action="{{ url_for('main.create_asset') }}">
+      {{ scope_select('where', scopes, required=True, label='Where (choose the most specific level that applies)') }}
+      <label for="asset_type_id">Asset type</label>
+      <select id="asset_type_id" name="asset_type_id" required>
+        {% for t in lookups.asset_type %}<option value="{{ t.id }}">{{ t.value }}</option>{% endfor %}
+      </select>
+      <label for="name">Name</label>
+      <input id="name" type="text" name="name" required placeholder="e.g., Hallway HVAC, Floor 3">
+      <div class="row">
+        <div><label for="make">Make</label><input id="make" type="text" name="make"></div>
+        <div><label for="model">Model</label><input id="model" type="text" name="model"></div>
+      </div>
+      <label for="serial_number">Serial number</label>
+      <input id="serial_number" type="text" name="serial_number">
+      <div class="row">
+        <div><label for="install_date">Install date</label><input id="install_date" type="date" name="install_date"></div>
+        <div><label for="warranty_expires">Warranty expires</label><input id="warranty_expires" type="date" name="warranty_expires"></div>
+      </div>
+      <div class="row">
+        <div><label for="certificate_expires">Certificate expires (regulated)</label><input id="certificate_expires" type="date" name="certificate_expires"></div>
+        <div><label for="inspection_due">Next inspection due</label><input id="inspection_due" type="date" name="inspection_due"></div>
+      </div>
+      <label for="parent_asset_id">Parent asset (optional)</label>
+      <select id="parent_asset_id" name="parent_asset_id">
+        <option value="">None</option>
+        {% for a in all_assets %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">Add asset</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

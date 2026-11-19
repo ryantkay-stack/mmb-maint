@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Locations{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Locations</h1>
+  <p class="muted">Property → Building → Floor → Unit → Room. Open a level to see what is below it. Counts include everything underneath.</p>
+</div>
+
+<div class="two">
+  <div class="card tree">
+    {% for node in tree %}
+    <details open class="level property">
+      <summary>
+        <a href="{{ url_for('main.property_detail', property_id=node.prop.id) }}"><strong>{{ node.prop.name }}</strong></a>
+        <span class="counts">{{ node.open }} open · {{ node.assets }} assets</span>
+        <span class="kind">Property (security boundary)</span>
+      </summary>
+      <div class="children">
+        {% for b in node.buildings %}
+        <details open class="level building">
+          <summary>
+            <a href="{{ url_for('main.building_detail', building_id=b.building.id) }}">{{ b.building.name }}</a>
+            <span class="counts">{{ b.open }} open · {{ b.assets }} assets</span>
+            <span class="kind">Building</span>
+          </summary>
+          <div class="children">
+            {% for f in b.floors %}
+            <details class="level floor">
+              <summary>
+                <a href="{{ url_for('main.floor_detail', floor_id=f.floor.id) }}">{{ f.floor.name }}</a>
+                <span class="counts">{{ f.units|length }} units · {{ f.rooms|length }} rooms · {{ f.open }} open · {{ f.assets }} assets</span>
+              </summary>
+              <div class="children">
+                {% for u in f.units %}
+                <details class="level unit">
+                  <summary>
+                    <a href="{{ url_for('main.unit_detail', unit_id=u.unit.id) }}">Unit {{ u.unit.unit_number }}</a>
+                    <span class="badge">{{ u.unit.occupancy_status }}</span>
+                    <span class="counts">{{ u.open }} open · {{ u.assets }} assets</span>
+                  </summary>
+                  {% if u.rooms %}
+                  <ul class="rooms">
+                    {% for r in u.rooms %}
+                    <li><a href="{{ url_for('main.room_detail', room_id=r.id) }}">{{ r.name }}</a> <span class="muted">{{ r.location_type }}</span></li>
+                    {% for a in assets_at.get(r.id, []) %}
+                    <li class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>
+                    {% endfor %}
+                    {% endfor %}
+                  </ul>
+                  {% endif %}
+                  {% if assets_at.get(u.unit.id) %}
+                  <ul class="rooms">
+                    {% for a in assets_at.get(u.unit.id, []) %}
+                    <li class="leaf asset"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>
+                    {% endfor %}
+                  </ul>
+                  {% endif %}
+                </details>
+                {% else %}
+                  <p class="empty">No units on this floor.</p>
+                {% endfor %}
+                {% for c in f.common %}
+                <div class="roomrow">
+                  <a href="{{ url_for('main.room_detail', room_id=c.room.id) }}">{{ c.room.name }}</a>
+                  <span class="kind">{{ c.room.location_type }}</span>
+                  <span class="counts">{{ c.open }} open · {{ c.assets }} assets</span>
+                </div>
+                {% for a in assets_at.get(c.room.id, []) %}
+                <div class="roomrow assetrow"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></div>
+                {% endfor %}
+                {% endfor %}
+                {% for a in assets_at.get(f.floor.id, []) %}
+                <div class="roomrow assetrow"><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a> <span class="kind">{{ a.asset_type.value }}</span></div>
+                {% endfor %}
+              </div>
+            </details>
+            {% else %}
+              <p class="empty">No floors yet.</p>
+            {% endfor %}
+          </div>
+        </details>
+        {% else %}
+          <p class="empty">No buildings yet.</p>
+        {% endfor %}
+      </div>
+    </details>
+    {% else %}
+      <p class="empty">No properties you can see.</p>
+    {% endfor %}
+  </div>
+
+  {% if can_manage %}
+  <div>
+    {% if g.user.role == 'Administrator' %}
+    <section class="card">
+      <h2>Add property</h2>
+      <form method="post" action="{{ url_for('main.create_property') }}">
+        <label for="p_name">Property name</label>
+        <input id="p_name" type="text" name="name" required placeholder="e.g., The Ranstead">
+        <label for="p_address">Street address</label>
+        <input id="p_address" type="text" name="address" required placeholder="e.g., 1813 Ranstead St, Philadelphia, PA 19103">
+        <label for="p_code">Short code (optional, 2 to 8 letters; made from the name if blank)</label>
+        <input id="p_code" type="text" name="code" maxlength="8" placeholder="e.g., RANS">
+        <button type="submit" class="secondary">Add property</button>
+      </form>
+    </section>
+    {% endif %}
+    <section class="card">
+      <h2>Add building</h2>
+      <form method="post" action="{{ url_for('main.create_building') }}">
+        <label for="b_prop">Property</label>
+        <select id="b_prop" name="property_id" required>
+          {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <label for="b_name">Name</label>
+        <input id="b_name" type="text" name="name" required placeholder="e.g., Main building">
+        <label for="b_year">Year built (optional)</label>
+        <input id="b_year" type="number" name="year_built">
+        <button type="submit" class="secondary">Add building</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Add floor</h2>
+      <form method="post" action="{{ url_for('main.create_floor') }}">
+        <label for="f_building">Building</label>
+        <select id="f_building" name="building_id" required>
+          {% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+        </select>
+        <div class="row">
+          <div>
+            <label for="f_name">Name</label>
+            <input id="f_name" type="text" name="name" required placeholder="e.g., Floor 13 or Basement">
+          </div>
+          <div>
+            <label for="f_level">Level</label>
+            <input id="f_level" type="number" name="level" placeholder="e.g., 13 or -1">
+          </div>
+        </div>
+        <button type="submit" class="secondary">Add floor</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Add unit</h2>
+      <form method="post" action="{{ url_for('main.create_unit') }}">
+        <label for="u_floor">Floor</label>
+        <select id="u_floor" name="floor_id" required>
+          {% for f in floors %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+        </select>
+        <label for="u_number">Unit number</label>
+        <input id="u_number" type="text" name="unit_number" required>
+        <button type="submit" class="secondary">Add unit</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Add room</h2>
+      <form method="post" action="{{ url_for('main.create_room') }}">
+        <label for="r_where">Floor or unit</label>
+        <select id="r_where" name="where" required>
+          {% for value, text in scope_options if value.startswith('floor:') or value.startswith('unit:') %}
+          <option value="{{ value }}">{{ text }}</option>
+          {% endfor %}
+        </select>
+        <label for="r_name">Room name</label>
+        <input id="r_name" type="text" name="name" required placeholder="e.g., Laundry room">
+        <label for="r_type">Room type</label>
+        <select id="r_type" name="location_type">
+          {% for t in room_types %}<option value="{{ t.value }}">{{ t.value }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="secondary">Add room</button>
+      </form>
+    </section>
+  </div>
+  {% endif %}
+</div>
+
+{% if layout_buildings %}
+<section class="card">
+  <h2>Ranstead layout</h2>
+  <p class="muted small">Sets Floors 2–7 to nine units each (201–209 through 701–709), Floors 8–12 to six each (801–806 through 1201–1206), and Floor 1 to the nine rooms on the list. Existing units keep their history, equipment, and occupancy and are renumbered in order. Floor 1 rooms that are not on the list are deleted, or deactivated when something still uses them.</p>
+  {% for b in layout_buildings %}
+  <form method="post" action="{{ url_for('main.apply_layout', building_id=b.id) }}"
+        onsubmit="return confirm('Apply the Ranstead layout? Unit numbers and floors will change, and Floor 1 rooms not on the list will be removed or deactivated.');">
+    <button type="submit" class="danger">Apply layout to {{ b.name }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if inactive %}
+<section class="card">
+  <h2>Deactivated</h2>
+  <p class="muted small">Hidden from the tree. Open one and check Active to bring it back.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Kind</th><th>Name</th></tr>
+    {% for kind, name, link in inactive %}<tr><td>{{ kind }}</td><td><a href="{{ link }}">{{ name }}</a></td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

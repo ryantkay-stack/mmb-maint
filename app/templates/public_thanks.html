@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request received</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="public">
+<main class="public-card">
+  {% if found %}
+    <h1>Thank you</h1>
+    <p>We received your request. Your request number is <strong>{{ number }}</strong>. Keep it for your records.</p>
+    <p class="muted">We've sent a confirmation to your email. You'll get another email when the work is scheduled or if we need more information.</p>
+  {% else %}
+    <h1>Thank you</h1>
+    <p>Your request has been received.</p>
+  {% endif %}
+  <p><a href="{{ url_for('main.public_request_form') }}">Submit another request</a></p>
+</main>
+</body>
+</html>

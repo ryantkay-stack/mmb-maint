@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_edit.html" import place_edit, delete_card with context %}
+{% from "_macros.html" import files_panel with context %}
+{% from "_macros.html" import wo_table, crumbs with context %}
+{% block title %}{{ building.name }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div><h1>{{ building.name }}</h1><div class="muted">{{ building.year_built and 'Built ' ~ building.year_built or '' }}</div></div>
+  {% if can_edit %}<a class="button" href="{{ url_for('main.new_work_order', where='building:' ~ building.id) }}">New work order</a>{% endif %}
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Floors</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Floor</th></tr>
+        {% for f in floors %}
+        <tr>
+          <td><a href="{{ url_for('main.floor_detail', floor_id=f.id) }}">{{ f.name }}</a></td>
+        </tr>
+        {% else %}<tr><td class="empty">No floors yet. Add them on the Locations page.</td></tr>
+        {% endfor %}
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>Work orders</h2>
+      {{ wo_table(orders, 'No work orders for this building.') }}
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Building equipment</h2>
+      {% if assets %}
+      <ul>{% for a in assets %}<li><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No equipment at building level.</p>{% endif %}
+    </section>
+    {{ files_panel('building', building.id, documents, can_edit) }}
+  </div>
+</div>
+{% if g.user.role in ('Administrator', 'Manager') %}
+<div class="two">
+  {{ place_edit('building', building) }}
+  {{ delete_card('building', building.id, 'building') }}
+</div>
+{% endif %}
+{% endblock %}

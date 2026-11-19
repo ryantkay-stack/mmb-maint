@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import codes_card with context %}
+{% from "_edit.html" import place_edit, delete_card with context %}
+{% from "_macros.html" import files_panel with context %}
+{% from "_macros.html" import wo_table, crumbs with context %}
+{% block title %}{{ room.name }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div><h1>{{ room.name }}</h1><div class="muted">{{ room.location_type }}</div></div>
+  {% if can_edit %}<a class="button" href="{{ url_for('main.new_work_order', where='location:' ~ room.id) }}">New work order</a>{% endif %}
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Work orders</h2>
+      {{ wo_table(orders, 'No work orders for this room.') }}
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Equipment in this room</h2>
+      {% if assets %}
+      <ul>{% for a in assets %}<li><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No equipment recorded here.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>PM schedules</h2>
+      {% if schedules %}
+      <ul>{% for s in schedules %}<li>{{ s.name }} · next {{ s.next_due_date }}</li>{% endfor %}</ul>
+      {% else %}<p class="empty">No schedules for this room.</p>{% endif %}
+    </section>
+    {{ codes_card('location', room) }}
+{{ files_panel('location', room.id, documents, can_edit) }}
+  </div>
+</div>
+{% if g.user.role in ('Administrator', 'Manager') %}
+<div class="two">
+  {{ place_edit('room', room, scopes=scopes, room_types=room_types) }}
+  {{ delete_card('location', room.id, 'room') }}
+</div>
+{% endif %}
+{% endblock %}

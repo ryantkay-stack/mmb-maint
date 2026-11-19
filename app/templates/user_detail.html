@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import period_form, cost_summary, month_table, people_and_vendors, wo_table with context %}
+{% from "_macros.html" import files_panel with context %}
+{% block title %}{{ target.display_name }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ target.display_name }}</h1>
+    <div class="muted">{{ target.role }}{% if not target.active %} · Inactive{% endif %}</div>
+  </div>
+  {% if g.user.role == 'Administrator' %}<a class="button secondary" href="{{ url_for('main.users') }}">All users</a>{% endif %}
+</div>
+<div class="two">
+  <section class="card">
+    <h2>Contact</h2>
+    <dl class="kv">
+      <dt>Email</dt><dd>{{ target.email or '' }}</dd>
+      <dt>Mobile</dt><dd>{{ target.mobile_phone or '' }}</dd>
+    </dl>
+  </section>
+  {{ files_panel('user', target.id, documents, can_edit, title='Photo and certifications') }}
+</div>
+
+<section class="card">
+  <h2>Work history</h2>
+  {% if is_admin %}<p class="muted">Hourly rate: {% if target.hourly_rate %}${{ '%.2f'|format(target.hourly_rate) }}/h{% else %}not set{% endif %}</p>{% endif %}
+  {{ wo_table(orders, 'No work orders yet.') }}
+</section>
+
+{% if can_costs %}
+<section class="card" id="costs">
+  <h2>Costs</h2>
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+  <details>
+    <summary class="muted small">Month by month, and who did the work</summary>
+    {{ month_table(report) }}
+    {{ people_and_vendors(report) }}
+  </details>
+</section>
+{% endif %}
+{% if is_admin and target.active %}
+<section class="card">
+  <h2>Deactivate user</h2>
+  <p class="muted small">A deactivated person can't be picked under "Working as". Their work history and costs are kept.</p>
+  <form method="post" action="{{ url_for('main.delete_record', kind='user', record_id=target.id) }}" onsubmit="return confirm('Deactivate this user?');">
+    <button type="submit" class="danger small">Deactivate user</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labels · {{ brand.name }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; color: #111; background: #fff; }
+    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+    .toolbar a, .toolbar button { font: inherit; padding: 6px 12px; border-radius: 4px; border: 1px solid #888; background: #fff; text-decoration: none; color: #111; cursor: pointer; }
+    .labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6in, 1fr)); gap: 0.2in; }
+    .label { border: 1px dashed #999; border-radius: 4px; padding: 0.1in; text-align: center; break-inside: avoid; }
+    .label svg { max-width: 100%; height: auto; }
+    .label .name { font-weight: 700; font-size: 11pt; margin-top: 4px; }
+    .label .kind { font-size: 8pt; color: #444; }
+    .label .value { font-family: monospace; font-size: 9pt; margin-top: 2px; word-break: break-all; }
+    @media print {
+      .toolbar { display: none; }
+      .label { border-color: #ddd; }
+      @page { margin: 0.4in; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" onclick="window.print()">Print</button>
+    {% if style == 'qr' %}
+      <a href="{{ url_for('main.labels', codes=rows|map(attribute='value')|join(','), style='barcode') }}">Show barcodes instead</a>
+    {% else %}
+      <a href="{{ url_for('main.labels', codes=rows|map(attribute='value')|join(','), style='qr') }}">Show QR codes instead</a>
+    {% endif %}
+    <a href="{{ url_for('main.scan') }}">Back to scanning</a>
+  </div>
+  <div class="labels">
+    {% for r in rows %}
+    <div class="label">
+      {% if style == 'barcode' and r.barcode %}{{ r.barcode|safe }}{% else %}{{ r.qr|safe }}{% endif %}
+      <div class="name">{{ r.name }}</div>
+      <div class="kind">{{ r.kind }}</div>
+      <div class="value">{{ r.value }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

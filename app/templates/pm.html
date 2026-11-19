@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scope_select, season_fields, pager, sort_headers, columns_picker, asset_checkboxes with context %}
+{% block title %}Recurring maintenance{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Recurring maintenance</h1>
+  <form method="post" action="{{ url_for('main.run_pm_now') }}">
+    <button type="submit" class="secondary">Create due work orders now</button>
+  </form>
+</div>
+<p class="muted">Every schedule you can see, across all properties you have access to. Disabled schedules create nothing. Dates that fall outside a seasonal schedule's months are skipped. Running the daily job twice in one day creates nothing new.</p>
+
+<section class="card">
+  <h2>All schedules <span class="muted small">({{ page.total }})</span></h2>
+  <div class="listtools">
+    <form method="get" action="{{ url_for('main.pm_schedules') }}" class="listsearch" role="search">
+      {% for key, value in request.args.items() if key not in ('q', 'page') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <input type="search" name="q" value="{{ search }}" placeholder="Search schedules, locations, units, assets" aria-label="Search PM schedules">
+      <button type="submit" class="secondary">Search</button>
+      {% if search %}<a class="small" href="{{ clear_url }}">Clear search</a>{% endif %}
+    </form>
+    {{ columns_picker('pm_schedules', column_choices, shown, request.full_path) }}
+  </div>
+  {% if search %}<p class="muted small">Showing schedules that match “{{ search }}”.</p>{% endif %}
+  {% if schedules %}
+  {% if g.user.role != 'Viewer' %}
+  <form method="post" action="{{ url_for('main.bulk_pm_schedules') }}" id="pmlist">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="bulkbar">
+      <span class="small"><strong>Bulk change selected:</strong></span>
+      <span class="small">Every</span>
+      <input type="number" min="1" name="bulk_count" placeholder="N" style="width:5em" aria-label="Set every N for selected">
+      <select name="bulk_unit" aria-label="Set unit for selected">
+        <option value="">Unit…</option>
+        {% for i in intervals %}<option>{{ i }}</option>{% endfor %}
+      </select>
+      <select name="bulk_priority" aria-label="Set priority for selected">
+        <option value="">Priority…</option>
+        {% for p in priorities %}<option>{{ p }}</option>{% endfor %}
+      </select>
+      <select name="bulk_active" aria-label="Enable or disable selected">
+        <option value="">Enabled or disabled…</option>
+        <option value="1">Enable</option>
+        <option value="0">Disable</option>
+      </select>
+      <span class="small">Next run</span>
+      <input type="date" name="bulk_due" aria-label="Set next run date for selected">
+      <button type="submit">Save changes</button>
+    </div>
+    <p class="muted small">Change the frequency, next run date, priority or enabled state in any row and press Save changes. Frequency is every N days, weeks or months. Bulk changes apply only to the ticked rows.</p>
+  {% endif %}
+  <div class="table-wrap"><table class="pmlist">
+    <tr>
+      {% if g.user.role != 'Viewer' %}<th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#pmlist input[name=ids]').forEach(function(c){ c.checked = this.checked; }, this)"></th>{% endif %}
+      {{ sort_headers(headers) }}
+    </tr>
+    {% for s in schedules %}
+    {% set can_change = g.user.role != 'Viewer' %}
+    <tr class="{{ '' if s.active else 'disabled' }}">
+      {% if g.user.role != 'Viewer' %}
+      <td>
+        <input type="checkbox" name="ids" value="{{ s.id }}" aria-label="Select {{ s.name }}">
+        <input type="hidden" name="rows" value="{{ s.id }}">
+      </td>
+      {% endif %}
+      {% for key in shown %}
+        {% if key == 'name' %}
+          <td><a href="{{ url_for('main.pm_schedule_detail', schedule_id=s.id) }}">{{ s.name }}</a></td>
+        {% elif key == 'where' %}
+          <td>{% if s.location %}{{ s.location.name }}{% elif s.unit %}Unit {{ s.unit.unit_number }}{% elif s.assets %}{{ s.assets | map(attribute='name') | join(', ') }}{% elif s.floor %}{{ s.floor.name }}{% elif s.building %}{{ s.building.name }}{% else %}Property-wide{% endif %}</td>
+        {% elif key == 'every' %}
+          <td>{% if can_change %}
+            <input type="number" min="1" name="inline_count_{{ s.id }}" value="{{ s.interval_count }}" style="width:5em" aria-label="Every N for {{ s.name }}">
+            <select name="inline_unit_{{ s.id }}" aria-label="Unit for {{ s.name }}">
+              {% for i in intervals %}<option {% if i == s.interval_unit %}selected{% endif %}>{{ i }}</option>{% endfor %}
+            </select>
+          {% else %}Every {{ s.interval_count }} {{ s.interval_unit }}{% endif %}</td>
+        {% elif key == 'runs' %}
+          <td class="small">{{ s.season_text() }}</td>
+        {% elif key == 'last_run' %}
+          <td>{{ s.last_generated_at.strftime('%Y-%m-%d') if s.last_generated_at else 'Never' }}</td>
+        {% elif key == 'next_run' %}
+          <td>{% if can_change %}
+            <input type="date" name="inline_due_{{ s.id }}" value="{{ s.next_due_date.isoformat() }}" aria-label="Next run for {{ s.name }}">
+          {% else %}<strong>{{ s.next_due_date }}</strong>{% endif %}
+            {% if s.active and s.next_due_date < today %}<span class="badge overdue">Past due</span>{% endif %}</td>
+        {% elif key == 'priority' %}
+          <td>{% if can_change %}
+            <select name="inline_priority_{{ s.id }}" aria-label="Priority for {{ s.name }}">
+              {% for p in priorities %}<option {% if p == s.priority %}selected{% endif %}>{{ p }}</option>{% endfor %}
+            </select>
+          {% else %}{{ s.priority }}{% endif %}</td>
+        {% elif key == 'status' %}
+          <td>{% if can_change %}
+            <select name="inline_active_{{ s.id }}" aria-label="Enabled for {{ s.name }}">
+              <option value="1" {% if s.active %}selected{% endif %}>Enabled</option>
+              <option value="0" {% if not s.active %}selected{% endif %}>Disabled</option>
+            </select>
+          {% else %}{% if s.active %}<span class="badge enabled">Enabled</span>{% else %}<span class="badge">Disabled</span>{% endif %}{% endif %}</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% if g.user.role != 'Viewer' %}</form>{% endif %}
+  {{ pager(page) }}
+  {% else %}
+    <p class="empty">No PM schedules yet. Add one below.</p>
+  {% endif %}
+</section>
+
+<div class="two">
+  <section class="card">
+    <h2>New schedule</h2>
+    <form method="post" action="{{ url_for('main.create_pm_schedule') }}">
+      <label for="name">Name</label>
+      <input id="name" type="text" name="name" required placeholder="e.g., Replace HVAC filter">
+      <label for="description">Description</label>
+      <textarea id="description" name="description"></textarea>
+      {{ scope_select('where', scopes, required=True, label='Where (choose the most specific level that applies)') }}
+      {{ asset_checkboxes(assets, []) }}
+      <div class="row">
+        <div>
+          <label for="interval_count">Every</label>
+          <input id="interval_count" type="number" min="1" name="interval_count" value="3" required>
+        </div>
+        <div>
+          <label for="interval_unit">Unit</label>
+          <select id="interval_unit" name="interval_unit">
+            {% for i in intervals %}<option {% if i == 'months' %}selected{% endif %}>{{ i }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      {{ season_fields() }}
+      <label for="next_due_date">First / next due date</label>
+      <input id="next_due_date" type="date" name="next_due_date">
+      <label for="priority">Priority</label>
+      <select id="priority" name="priority">
+        {% for p in priorities %}<option {% if p == 'Normal' %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+      <label for="default_trade_id">Trade</label>
+      <select id="default_trade_id" name="default_trade_id">
+        <option value="">None</option>
+        {% for t in lookups.trade %}<option value="{{ t.id }}">{{ t.value }}</option>{% endfor %}
+      </select>
+      <label for="default_workgroup_id">Workgroup</label>
+      <select id="default_workgroup_id" name="default_workgroup_id">
+        <option value="">None</option>
+        {% for w in workgroups %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+      </select>
+      <label for="checklist_template_id">Checklist</label>
+      <select id="checklist_template_id" name="checklist_template_id">
+        <option value="">None</option>
+        {% for t in templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">Add schedule</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Checklists</h2>
+    <p class="muted">Checklists are copied onto every work order a PM schedule creates. Manage them on the <a href="{{ url_for('main.checklists') }}">Checklists page</a>.</p>
+  </section>
+</div>
+{% endblock %}

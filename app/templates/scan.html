@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Scan a code{% endblock %}
+{% block content %}
+<h1>Scan a code</h1>
+<p class="muted">Scan a barcode or QR code to open the record it belongs to. If the code isn't linked to anything yet, you can link it to an existing record or create a new one.</p>
+
+<section class="card">
+  <div id="camera-box" hidden>
+    <video id="camera" playsinline muted style="width:100%;max-width:520px;border-radius:6px;background:#000"></video>
+    <p class="muted small" id="camera-status">Point the camera at a code.</p>
+    <p><button type="button" class="secondary" id="camera-stop">Stop camera</button></p>
+  </div>
+  <p><button type="button" id="camera-start">Use camera to scan</button></p>
+  <p class="muted small" id="scan-unsupported" hidden></p>
+
+  <form method="get" action="{{ url_for('main.scan_lookup') }}">
+    <label for="code">Or type or paste the code</label>
+    <input id="code" name="code" type="text" required autocomplete="off">
+    <button type="submit">Look up</button>
+  </form>
+</section>
+
+<script>
+(function () {
+  var box = document.getElementById('camera-box');
+  var video = document.getElementById('camera');
+  var startBtn = document.getElementById('camera-start');
+  var stopBtn = document.getElementById('camera-stop');
+  var status = document.getElementById('camera-status');
+  var unsupported = document.getElementById('scan-unsupported');
+  var lookupUrl = {{ url_for('main.scan_lookup')|tojson }};
+  var stream = null, timer = null;
+
+  var wanted = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix', 'pdf417'];
+
+  function message(text) { unsupported.textContent = text; unsupported.hidden = false; }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    box.hidden = true;
+    startBtn.hidden = false;
+  }
+
+  var canScan = ('BarcodeDetector' in window) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  if (!canScan) {
+    startBtn.hidden = true;
+    message(window.isSecureContext
+      ? "Camera scanning isn't available in this browser. Type or paste the code below."
+      : "The camera needs a secure connection (this computer's own address, or HTTPS). Type or paste the code below.");
+    return;
+  }
+
+  startBtn.addEventListener('click', function () {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      box.hidden = false;
+      startBtn.hidden = true;
+      return video.play().then(function () {
+        var detector;
+        BarcodeDetector.getSupportedFormats().then(function (supported) {
+          var formats = wanted.filter(function (f) { return supported.indexOf(f) !== -1; });
+          detector = new BarcodeDetector({ formats: formats.length ? formats : ['qr_code'] });
+          timer = setInterval(function () {
+            if (video.readyState < 2) return;
+            detector.detect(video).then(function (codes) {
+              if (codes.length && codes[0].rawValue) {
+                var value = codes[0].rawValue;
+                stop();
+                window.location.href = lookupUrl + '?code=' + encodeURIComponent(value);
+              }
+            }).catch(function () {});
+          }, 300);
+        });
+      });
+    }).catch(function (err) {
+      status.textContent = 'The camera isn\'t available (' + err.name + '). Type or paste the code instead.';
+      box.hidden = false;
+    });
+  });
+  stopBtn.addEventListener('click', stop);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_edit.html" import delete_button %}
+{% from "_macros.html" import period_form, cost_summary, month_table, people_and_vendors, wo_table with context %}
+{% from "_macros.html" import files_panel with context %}
+{% block title %}{{ vendor.company_name }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ vendor.company_name }}</h1>
+    <div class="muted">{{ vendor.status }}</div>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.vendors') }}">All vendors</a>
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Details</h2>
+      <form method="post" action="{{ url_for('main.update_vendor', vendor_id=vendor.id) }}">
+        <label for="company_name">Company</label>
+        <input id="company_name" type="text" name="company_name" value="{{ vendor.company_name }}" required>
+        <label for="vp">Used at (none selected means every property)</label>
+        <select id="vp" name="property_ids" multiple>
+          {% for p in all_properties %}<option value="{{ p.id }}" {% if p in vendor.properties %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+        </select>
+        <div class="row">
+          <div><label for="contact_name">Contact</label><input id="contact_name" type="text" name="contact_name" value="{{ vendor.contact_name or '' }}"></div>
+          <div><label for="phone">Phone</label><input id="phone" type="text" name="phone" value="{{ vendor.phone or '' }}"></div>
+        </div>
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" value="{{ vendor.email or '' }}">
+        <div class="row">
+          <div><label for="license_number">License number</label><input id="license_number" type="text" name="license_number" value="{{ vendor.license_number or '' }}"></div>
+          <div><label for="license_expires">License expires</label><input id="license_expires" type="date" name="license_expires" value="{{ vendor.license_expires or '' }}"></div>
+        </div>
+        <label for="insurance_expires">Insurance expires</label>
+        <input id="insurance_expires" type="date" name="insurance_expires" value="{{ vendor.insurance_expires or '' }}">
+        <label class="check"><input type="checkbox" name="w9_on_file" {% if vendor.w9_on_file %}checked{% endif %}> W-9 on file</label>
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          {% for s in statuses %}<option {% if s == vendor.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <h2 style="margin-top:14px">Trades</h2>
+        {% set covered = vendor.trades|map(attribute='id')|list %}
+        {% for t in trades %}
+          <label class="check"><input type="checkbox" name="trade_ids" value="{{ t.id }}" {% if t.id in covered %}checked{% endif %}> {{ t.value }}</label>
+        {% endfor %}
+        <label class="check"><input type="checkbox" name="active" {% if vendor.active %}checked{% endif %}> Active (uncheck to hide from lists)</label>
+        <button type="submit">Save</button>
+      </form>
+      {% if g.user.role in ('Administrator', 'Manager') %}{{ delete_button('vendor', vendor.id, 'vendor') }}{% endif %}
+    </section>
+  </div>
+  <div>
+    {{ files_panel('vendor', vendor.id, documents, True, title='Insurance, license, and W-9') }}
+  </div>
+</div>
+
+<section class="card">
+  <h2>Work history</h2>
+  {{ wo_table(orders, 'No work orders for this vendor yet.') }}
+</section>
+
+{% if can_costs %}
+<section class="card" id="costs">
+  <h2>Costs</h2>
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+  <details>
+    <summary class="muted small">Month by month, and who did the work</summary>
+    {{ month_table(report) }}
+    {{ people_and_vendors(report) }}
+  </details>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker with context %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Requests</h1>
+    <p class="muted">Requests from the public form. Accepting one creates a work order. Rejecting one requires a reason, which the requester sees.</p>
+  </div>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="status">Show</label>
+      <select id="status" name="status" onchange="this.form.submit()">
+        {% for s in statuses %}<option {% if s == status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+<p><span class="badge">{{ new_count }} waiting for a decision</span>
+  <a class="badge" href="{{ url_for('main.requests_queue', queue='review') }}">Review queue: {{ review_count }}</a>
+  {% if queue %}<span class="muted small">Requests from units not yet confirmed. Check the unit and requester before accepting.</span>{% endif %}
+  {% if status == 'New' and not queue %}<span class="muted small">Emergency requests are listed first and alerted on submission.</span>{% endif %}</p>
+
+<div class="card">
+  {% if rows %}
+  {{ columns_picker('requests', column_choices, shown, request.full_path) }}
+<div class="table-wrap"><table>
+    <tr>{{ sort_headers(headers) }}</tr>
+    {% for r in rows %}
+    <tr>
+      {% for key in shown %}
+        {% if key == 'number' %}<td><a href="{{ url_for('main.request_detail', req_id=r.id) }}">{{ r.number }}</a></td>
+        {% elif key == 'received' %}<td>{{ r.created_at.strftime('%Y-%m-%d') }}</td>
+        {% elif key == 'requester' %}<td>{{ r.requester_name }}</td>
+        {% elif key == 'problem' %}<td>{{ r.title }}</td>
+        {% elif key == 'where' %}<td>{{ where[r.id] }}</td>
+        {% elif key == 'urgency' %}<td>{% if r.urgency == 'Emergency' %}<strong class="warn">Emergency</strong>{% else %}{{ r.urgency }}{% endif %}</td>
+        {% elif key == 'status' %}<td>{{ r.status }}{% if r.needs_review and r.status == 'New' %} · <span class="warn small">Needs review: {{ r.review_reason }}</span>{% endif %}{% if r.work_order %} · <a href="{{ url_for('main.work_order_detail', wo_id=r.work_order.id) }}">{{ r.work_order.number }}</a>{% endif %}</td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+
+  {{ pager(page) }}
+  {% else %}
+    <p class="empty">No {{ status|lower }} requests.</p>
+  {% endif %}
+</div>
+{% endblock %}

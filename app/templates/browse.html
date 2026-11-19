@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs, wo_table, files_panel, pager, period_form, cost_summary, month_table, people_and_vendors with context %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div>
+    <h1>{{ title }}</h1>
+    <div class="muted">{{ kind|capitalize }}{% if kind == 'unit' %} · {{ record.occupancy_status }}{% endif %}</div>
+  </div>
+  {% if can_edit %}<a class="button" href="{{ url_for('main.new_work_order', where=kind ~ ':' ~ record.id) }}">New work order</a>{% endif %}
+  <a class="button secondary" href="{{ url_for('main.hierarchy') }}">Manage locations</a>
+</div>
+
+{% if can_costs %}
+<section class="card" id="costs">
+  <h2>Costs</h2>
+  {{ period_form(choice) }}
+  {{ cost_summary(report) }}
+  <details>
+    <summary class="muted small">Month by month, and who did the work</summary>
+    {{ month_table(report) }}
+    {{ people_and_vendors(report) }}
+  </details>
+</section>
+{% endif %}
+
+{% for title_text, sec in sections %}
+<section class="card">
+  <h2>{{ title_text }} <span class="muted">({{ sec.total }})</span></h2>
+  {% if sec.items %}
+  <div class="table-wrap"><table>
+    <tr><th>Name</th><th>Type</th>{% if can_costs %}<th>Cost in period</th>{% endif %}</tr>
+    {% for name, k, id, sub in sec.items %}
+    <tr>
+      <td><a href="{{ url_for('main.browse', kind=k, record_id=id) }}">{{ name }}</a></td>
+      <td class="muted">{{ sub }}</td>
+      {% if can_costs %}<td>${{ '%.2f'|format(row_costs[k].get(id, 0.0)) }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {{ pager(sec) }}
+  {% else %}
+    <p class="empty">None here yet.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Equipment below this point <span class="muted">({{ asset_page.total }})</span></h2>
+  {% if asset_page.items %}
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Asset</th><th>Type</th><th>Where</th><th>Warranty</th></tr>
+    {% for a in asset_page.items %}
+    <tr>
+      <td>{% set t = thumb('asset', a.id) %}{% if t %}<img class="thumb" alt="" loading="lazy" src="{{ url_for('main.download_document', doc_id=t.id, inline=1) }}">{% endif %}</td>
+      <td><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></td>
+      <td>{{ a.asset_type.value }}</td>
+      <td>{% if a.location %}{{ a.location.name }}{% elif a.unit %}Unit {{ a.unit.unit_number }}{% elif a.floor %}{{ a.floor.name }}{% elif a.building %}{{ a.building.name }}{% else %}Property-wide{% endif %}</td>
+      <td>{{ a.warranty_expires or '' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {{ pager(asset_page) }}
+  {% else %}
+    <p class="empty">No equipment here or below.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Work orders below this point <span class="muted">({{ order_page.total }})</span></h2>
+  {{ wo_table(order_page.items, 'No work orders here or below.') }}
+  {{ pager(order_page) }}
+</section>
+
+{% if schedule_page.total %}
+<section class="card">
+  <h2>PM schedules below this point <span class="muted">({{ schedule_page.total }})</span></h2>
+  <div class="table-wrap"><table>
+    <tr><th>Schedule</th><th>Every</th><th>Runs</th><th>Last run</th><th>Next run</th><th>Status</th></tr>
+    {% for s in schedule_page.items %}
+    <tr>
+      <td><a href="{{ url_for('main.pm_schedule_detail', schedule_id=s.id) }}">{{ s.name }}</a></td>
+      <td>{{ s.interval_count }} {{ s.interval_unit }}</td>
+      <td class="small">{{ s.season_text() }}</td>
+      <td>{{ s.last_generated_at.strftime('%Y-%m-%d') if s.last_generated_at else 'Never' }}</td>
+      <td>{{ s.next_due_date }}</td>
+      <td>{{ 'Enabled' if s.active else 'Disabled' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {{ pager(schedule_page) }}
+</section>
+{% endif %}
+
+{{ files_panel(kind, record.id, documents, can_edit) }}
+{% endblock %}

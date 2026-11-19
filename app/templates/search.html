@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Search</h1>
+  <form method="get" action="{{ url_for('main.search') }}" class="toolbar">
+    <div>
+      <label for="q">Keywords</label>
+      <input id="q" type="search" name="q" value="{{ q }}" minlength="2" placeholder="e.g., Unit 014, faucet, serial number, WO-000012" autofocus>
+    </div>
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+{% if too_short %}
+  <p class="empty">Type at least two characters.</p>
+{% elif not q %}
+  <p class="muted">Search every property, unit, room, asset, work order, and more. Results only include what you're allowed to see.</p>
+{% elif not groups %}
+  <p class="empty">Nothing matches “{{ q }}”.</p>
+{% endif %}
+
+{% for g in groups %}
+<section class="card">
+  <h2>{{ g.title }}</h2>
+  <div class="table-wrap"><table>
+    {% for item in g.rows %}
+    <tr>
+      <td><a href="{{ item.url }}">{{ item.title }}</a></td>
+      <td class="muted">{{ item.sub or '' }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% if g.more %}<p class="muted small">Showing the first 25 matches. Refine your keywords to narrow the list.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

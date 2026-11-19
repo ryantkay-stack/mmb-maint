@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumbs with context %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ template.name }}</h1>
+    <span class="badge">{{ property_name }}</span>
+    {% if template.active %}<span class="badge enabled">In use</span>{% else %}<span class="badge">Not in use</span>{% endif %}
+    <span class="badge">{{ template.items|length }} items</span>
+    <span class="badge">Used on {{ used_on }} PM schedule{{ '' if used_on == 1 else 's' }}</span>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.checklists') }}">All checklists</a>
+</div>
+
+<div class="two">
+  <section class="card">
+    <h2>Items</h2>
+    <p class="muted small">Each item is copied onto a work order as its own line with a Done box. Change an item's text, move it up or down, or remove it. Changes apply to work orders added later.</p>
+    {% if template.items %}
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>Item</th><th></th></tr>
+      {% for item in template.items %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>
+          <form method="post" action="{{ url_for('main.update_checklist_item', template_id=template.id, item_id=item.id) }}" class="inline" style="display:flex;gap:6px;align-items:center">
+            <input type="text" name="description" value="{{ item.description }}" aria-label="Item {{ loop.index }}" style="flex:1 1 auto;min-width:14em;margin:0">
+            <button type="submit" class="secondary small">Save</button>
+          </form>
+        </td>
+        <td class="nowrap">
+          <form method="post" action="{{ url_for('main.move_checklist_item', template_id=template.id, item_id=item.id) }}" class="inline">
+            <button type="submit" name="direction" value="up" class="secondary small" aria-label="Move item {{ loop.index }} up" {% if loop.first %}disabled{% endif %}>Up</button>
+            <button type="submit" name="direction" value="down" class="secondary small" aria-label="Move item {{ loop.index }} down" {% if loop.last %}disabled{% endif %}>Down</button>
+          </form>
+          <form method="post" action="{{ url_for('main.delete_checklist_item', template_id=template.id, item_id=item.id) }}" class="inline"
+                onsubmit="return confirm('Remove this item from the checklist?');">
+            <button type="submit" class="danger small">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    {% else %}
+      <p class="empty">No items yet. Add the first one below.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('main.add_checklist_item', template_id=template.id) }}" style="margin-top:12px">
+      <label for="new_item">New item</label>
+      <input id="new_item" type="text" name="description" required placeholder="e.g., Check the filter" maxlength="300">
+      <button type="submit">Add item</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Details</h2>
+    <form method="post" action="{{ url_for('main.update_checklist', template_id=template.id) }}">
+      <label for="cl_name">Name</label>
+      <input id="cl_name" type="text" name="name" required value="{{ template.name }}">
+      <label for="cl_desc">Description</label>
+      <input id="cl_desc" type="text" name="description" value="{{ template.description or '' }}">
+      <label class="check"><input type="checkbox" name="active" {% if template.active %}checked{% endif %}> In use (uncheck to hide it from new work orders and schedules)</label>
+      <button type="submit" class="secondary">Save details</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

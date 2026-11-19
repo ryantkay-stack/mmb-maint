@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import period_form, sort_headers, columns_picker with context %}
+{% from "_macros.html" import period_form %}
+{% block title %}Tenant charges{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>Tenant charges</h1>
+    <div class="muted">Costs marked as charged to a tenant or lease, and where each one stands. No billing happens here; this only tracks status.</div>
+  </div>
+  <form method="get" class="toolbar">
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status" onchange="this.form.submit()">
+        <option value="">All statuses</option>
+        {% for s in statuses %}<option {% if s == status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="period" value="{{ choice.period }}">
+    <input type="hidden" name="from" value="{{ choice.from_value }}">
+    <input type="hidden" name="to" value="{{ choice.to_value }}">
+  </form>
+</div>
+
+<section class="card">
+  {{ period_form(choice) }}
+  <div class="costgrid">
+    {% for s in statuses %}
+    <div><span class="muted small">{{ s }}</span><strong>${{ '{:,.2f}'.format(totals[s]) }}</strong></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  {% if rows %}
+  {{ columns_picker('tenant_charges', column_choices, shown, request.full_path) }}
+{% if rows %}
+<form method="post" action="{{ url_for('main.save_list', list_key='tenant_charges') }}" id="chargelist">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <div class="bulkbar">
+    <span class="small"><strong>Bulk change selected:</strong></span>
+    <select name="bulk_status" aria-label="Set billing status for selected">
+      <option value="">Status…</option>
+      {% for s in statuses %}<option>{{ s }}</option>{% endfor %}
+    </select>
+    <button type="submit">Save changes</button>
+  </div>
+{% endif %}
+<div class="table-wrap"><table>
+    <tr>{% if rows %}<th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('#chargelist input[name=ids]').forEach(function(c){ c.checked = this.checked; }, this)"></th>{% endif %}{{ sort_headers(headers) }}</tr>
+    {% for c in rows %}
+    <tr>
+      <td><input type="checkbox" name="ids" value="{{ c.id }}" aria-label="Select charge {{ c.description }}"><input type="hidden" name="rows" value="{{ c.id }}"></td>
+      {% for key in shown %}
+        {% if key == 'date' %}<td>{{ c.cost_date }}</td>
+        {% elif key == 'work_order' %}<td><a href="{{ url_for('main.work_order_detail', wo_id=c.work_order.id) }}">{{ c.work_order.number }}</a></td>
+        {% elif key == 'description' %}<td>{{ c.description }}</td>
+        {% elif key == 'charge_to' %}<td>{{ c.charge_to }}</td>
+        {% elif key == 'amount' %}<td>${{ '%.2f'|format(c.amount) }}</td>
+        {% elif key == 'status' %}<td><select name="inline_status_{{ c.id }}" aria-label="Status for {{ c.description }}">{% for s in statuses %}<option {% if s == c.charge_status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
+        {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+{% if rows %}</form>{% endif %}
+
+  {% else %}
+    <p class="empty">No tenant charges in this period{% if status %} with status {{ status|lower }}{% endif %}.</p>
+  {% endif %}
+</section>
+{% endblock %}

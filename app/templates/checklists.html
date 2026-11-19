@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, sort_headers, columns_picker, list_search with context %}
+{% block title %}Checklists{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h1>Checklists</h1>
+</div>
+<p class="muted">A checklist is copied onto a work order when it is added, so changing a checklist here does not change work orders that already have it. A PM schedule's checklist is copied onto every work order the schedule creates.</p>
+
+<div class="two">
+  <div class="card">
+    <h2>All checklists <span class="muted small">({{ page.total }})</span></h2>
+    {{ list_search(search, clear_url, 'Search checklists by name, description or item text') }}
+    {{ columns_picker('checklists', column_choices, shown, request.full_path) }}
+    {% if templates %}
+    <div class="table-wrap"><table>
+      <tr>{{ sort_headers(headers) }}</tr>
+      {% for t in templates %}
+      <tr class="{{ '' if t.active else 'disabled' }}">
+        {% for key in shown %}
+          {% if key == 'name' %}
+            <td><a href="{{ url_for('main.checklist_detail', template_id=t.id) }}">{{ t.name }}</a></td>
+          {% elif key == 'property' %}
+            <td>{{ property_names.get(t.property_id, '') }}</td>
+          {% elif key == 'items' %}
+            <td>{{ t.items|length }}</td>
+          {% elif key == 'used' %}
+            <td>{{ used.get(t.id, 0) }} PM schedule{{ '' if used.get(t.id, 0) == 1 else 's' }}</td>
+          {% elif key == 'status' %}
+            <td>{% if t.active %}<span class="badge enabled">In use</span>{% else %}<span class="badge">Not in use</span>{% endif %}</td>
+          {% elif key == 'description' %}
+            <td class="muted small">{{ t.description or '' }}</td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table></div>
+    {{ pager(page) }}
+    {% else %}
+      <p class="empty">{{ 'No checklists match that search.' if search else 'No checklists yet. Add one below.' }}</p>
+    {% endif %}
+  </div>
+
+  <section class="card">
+    <h2>Add checklist</h2>
+    <form method="post" action="{{ url_for('main.create_checklist') }}">
+      <label for="cl_property">Property</label>
+      <select id="cl_property" name="property_id">
+        {% for p in properties %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+      </select>
+      <label for="cl_name">Name</label>
+      <input id="cl_name" type="text" name="name" required placeholder="e.g., Weekly walkthrough">
+      <label for="cl_desc">Description</label>
+      <input id="cl_desc" type="text" name="description">
+      <button type="submit">Add checklist</button>
+      <p class="muted small">After you add it, you'll add its items one at a time.</p>
+    </form>
+  </section>
+</div>
+{% endblock %}

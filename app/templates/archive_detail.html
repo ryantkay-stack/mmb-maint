@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ row.label }} (archived){% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ row.label }}</h1>
+    <div class="muted">Archived {{ row.archived_at.strftime('%Y-%m-%d %H:%M') }} UTC by {{ who }} · {{ row.table_name }}</div>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.audit_log', record=row.record_id) }}">History in audit log</a>
+  <a class="button secondary" href="{{ url_for('main.archive') }}">All archived</a>
+</div>
+<section class="card">
+  <h2>Fields when deleted</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Value</th></tr>
+    {% for k, v in fields.items() %}<tr><td>{{ k }}</td><td>{{ '—' if v is none or v == '' else v }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% if documents %}
+<section class="card">
+  <h2>Attached files ({{ documents|length }})</h2>
+  <p class="muted small">Files are kept on the server. Their names are listed here.</p>
+  <ul>{% for d in documents %}<li>{{ d.file_name }} <span class="muted small">{{ d.content_type or '' }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

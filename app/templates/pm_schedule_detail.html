@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_edit.html" import delete_button %}
+{% from "_macros.html" import crumbs, files_panel, priority_badge, wo_table, season_fields, asset_checkboxes, tab_nav with context %}
+{% block title %}{{ schedule.name }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div>
+    <h1>{{ schedule.name }}</h1>
+    <div class="status-line">
+      {{ priority_badge(schedule.priority) }}
+      <span class="badge">Every {{ schedule.interval_count }} {{ schedule.interval_unit }}</span>
+      <span class="badge">{{ schedule.season_text() }}</span>
+      {% if schedule.active %}<span class="badge enabled">Enabled</span>{% else %}<span class="badge">Disabled</span>{% endif %}
+      <span class="badge">Next run {{ schedule.next_due_date }}</span>
+    </div>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.pm_schedules') }}">All recurring maintenance</a>
+</div>
+
+{{ tab_nav([
+  ('schedule', 'Schedule', None),
+  ('work', 'Work orders from this schedule', orders | length),
+  ('documents', 'Procedures and photos', documents | length),
+]) }}
+
+<div class="tabpanel" id="tab-schedule">
+  <div class="two">
+    <div>
+      <section class="card">
+        <h2>Schedule</h2>
+        <dl class="kv">
+          <dt>Interval</dt><dd>Every {{ schedule.interval_count }} {{ schedule.interval_unit }}</dd>
+          <dt>Runs</dt><dd>{{ schedule.season_text() }}</dd>
+          <dt>Last run</dt><dd>{{ schedule.last_generated_at.strftime('%Y-%m-%d') if schedule.last_generated_at else 'Never' }}</dd>
+          <dt>Next run</dt><dd>{{ schedule.next_due_date }}</dd>
+          <dt>Status</dt><dd>{{ 'Enabled' if schedule.active else 'Disabled (creates no work orders)' }}</dd>
+          <dt>Description</dt><dd>{{ schedule.description or '' }}</dd>
+        </dl>
+      </section>
+    </div>
+    <div>
+      <section class="card">
+        <h2>Edit schedule</h2>
+        <form method="post" action="{{ url_for('main.update_pm_schedule', schedule_id=schedule.id) }}">
+          <label for="e_name">Name</label>
+          <input id="e_name" type="text" name="name" required value="{{ schedule.name }}">
+          <label for="e_desc">Description</label>
+          <textarea id="e_desc" name="description">{{ schedule.description or '' }}</textarea>
+          <div class="row">
+            <div>
+              <label for="e_count">Every</label>
+              <input id="e_count" type="number" min="1" name="interval_count" required value="{{ schedule.interval_count }}">
+            </div>
+            <div>
+              <label for="e_unit">Unit</label>
+              <select id="e_unit" name="interval_unit">
+                {% for i in intervals %}<option {% if i == schedule.interval_unit %}selected{% endif %}>{{ i }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          {{ season_fields(schedule.season, current_months) }}
+          <label for="e_next">Next due date</label>
+          <input id="e_next" type="date" name="next_due_date" value="{{ schedule.next_due_date }}">
+          <label for="e_prio">Priority</label>
+          <select id="e_prio" name="priority">
+            {% for p in priorities %}<option {% if p == schedule.priority %}selected{% endif %}>{{ p }}</option>{% endfor %}
+          </select>
+          {{ asset_checkboxes(assets, schedule.assets | map(attribute='id') | list) }}
+          <label for="e_checklist">Checklist (copied onto each work order this schedule creates)</label>
+          <select id="e_checklist" name="checklist_template_id">
+            <option value="">None</option>
+            {% for t in checklist_templates %}<option value="{{ t.id }}" {% if t.id == schedule.checklist_template_id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+          </select>
+          <label class="check"><input type="checkbox" name="active" {% if schedule.active %}checked{% endif %}> Enabled (uncheck to pause this schedule)</label>
+          <button type="submit" class="secondary">Save schedule</button>
+        </form>
+        {{ delete_button('pm_schedule', schedule.id, 'PM schedule') }}
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="tabpanel" id="tab-work" hidden>
+  <section class="card">
+    <h2>Work orders from this schedule</h2>
+    {{ wo_table(orders, 'None yet.') }}
+  </section>
+</div>
+
+<div class="tabpanel" id="tab-documents" hidden>
+  {{ files_panel('pm_schedule', schedule.id, documents, can_edit, title='Procedures and photos') }}
+</div>
+{% endblock %}

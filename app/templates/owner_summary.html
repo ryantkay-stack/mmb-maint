@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Owner summary{% endblock %}
+{% block content %}
+<div class="toolbar noprint">
+  <div>
+    <h1>Owner summary</h1>
+    <p class="muted">One page for the owner each month. Use Print to save it as a PDF.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.owner_summary', month=prev_month, property=selected or '') }}">Previous month</a>
+  <a class="button secondary" href="{{ url_for('main.owner_summary', month=next_month, property=selected or '') }}">Next month</a>
+  <button type="button" onclick="window.print()">Print or save as PDF</button>
+</div>
+
+<form method="get" class="noprint toolbar">
+  <div>
+    <label for="month">Month</label>
+    <input id="month" type="month" name="month" value="{{ start.strftime('%Y-%m') }}" onchange="this.form.submit()">
+  </div>
+  <div>
+    <label for="property">Property</label>
+    <select id="property" name="property" onchange="this.form.submit()">
+      <option value="">All my properties</option>
+      {% for p in properties %}<option value="{{ p.id }}" {% if selected == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select>
+  </div>
+</form>
+
+<section class="card">
+  <h2>{{ start.strftime('%B %Y') }}</h2>
+  <div class="grid">
+    <div>
+      <div class="muted">Jobs finished</div>
+      <div style="font-size:32px;font-weight:700">{{ data.done_count }}</div>
+    </div>
+    <div>
+      <div class="muted">Finished on time</div>
+      <div style="font-size:32px;font-weight:700">{{ data.on_time_pct ~ '%' if data.on_time_pct is not none else 'None finished' }}</div>
+    </div>
+    <div>
+      <div class="muted">Average days to finish</div>
+      <div style="font-size:32px;font-weight:700">{{ data.avg_days if data.avg_days is not none else '–' }}</div>
+    </div>
+    <div>
+      <div class="muted">Costs (parts and vendors)</div>
+      <div style="font-size:32px;font-weight:700">${{ '{:,.2f}'.format(data.cost_total) }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Today</h2>
+  <div class="grid">
+    <div><span class="badge emergency">{{ data.emergencies_open }}</span> emergencies open</div>
+    <div><span class="badge overdue">{{ data.overdue_now }}</span> past due</div>
+    <div><span class="badge">{{ data.open_count }}</span> open in total</div>
+    <div><span class="badge overdue">{{ data.expired }}</span> certificates or inspections expired</div>
+    <div><span class="badge high">{{ data.expiring_soon }}</span> expiring in the next 60 days</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Costs by unit</h2>
+  {% if data.cost_by_unit %}
+  <div class="table-wrap"><table>
+    <tr><th>Where</th><th>Amount</th></tr>
+    {% for label, amount in data.cost_by_unit %}
+    <tr><td>{{ label }}</td><td>${{ '{:,.2f}'.format(amount) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+    <p class="empty">No costs recorded this month.</p>
+  {% endif %}
+  <p class="muted small">Labor is not included yet. Only parts and vendor costs are counted.</p>
+</section>
+{% endblock %}

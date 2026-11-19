@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_edit.html" import place_edit, delete_card with context %}
+{% from "_macros.html" import wo_table, crumbs, files_panel with context %}
+{% block title %}{{ prop.name }}{% endblock %}
+{% block content %}
+{{ crumbs(path) }}
+<div class="toolbar">
+  <div>
+    <h1>{{ prop.name }}</h1>
+    <div class="muted">Property · security boundary{% if prop.address %} · {{ prop.address }}{% endif %}</div>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.hierarchy') }}?property={{ prop.id }}">Open in Locations</a>
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Buildings</h2>
+      {% if buildings %}
+      <ul>{% for b in buildings %}<li><a href="{{ url_for('main.building_detail', building_id=b.id) }}">{{ b.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No buildings yet.</p>{% endif %}
+    </section>
+    <section class="card">
+      <h2>Work orders</h2>
+      {{ wo_table(orders, 'No work orders for this property.') }}
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Property-wide equipment</h2>
+      {% if assets %}
+      <ul>{% for a in assets %}<li><a href="{{ url_for('main.asset_detail', asset_id=a.id) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="empty">No property-wide equipment.</p>{% endif %}
+    </section>
+    {{ files_panel('property', prop.id, documents, can_edit) }}
+  </div>
+</div>
+{% if g.user.role == 'Administrator' %}
+<div class="two">
+  {{ place_edit('property', prop) }}
+  {{ delete_card('property', prop.id, 'property') }}
+</div>
+{% endif %}
+{% endblock %}

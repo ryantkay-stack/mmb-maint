@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_edit.html" import delete_button %}
+{% from "_macros.html" import crumbs %}
+{% block title %}{{ req.number }}{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div>
+    <h1>{{ req.number }} · {{ req.title }}</h1>
+    <span class="badge">{{ req.status }}</span>
+    <span class="badge">{{ req.urgency }}</span>
+  </div>
+  <a class="button secondary" href="{{ url_for('main.requests_queue') }}">All requests</a>
+</div>
+
+<div class="two">
+  <div>
+    <section class="card">
+      <h2>Request</h2>
+      <dl class="kv">
+        <dt>Received</dt><dd>{{ req.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</dd>
+        <dt>Where</dt><dd>{{ where }}{% if req.area %}<div class="muted">{{ req.area }}</div>{% endif %}</dd>
+        <dt>Requester</dt><dd>{{ req.requester_name }} · {{ req.requester_email }}{% if req.requester_phone %} · {{ req.requester_phone }}{% endif %}</dd>
+        <dt>May we enter?</dt><dd>{{ req.permission_to_enter or 'Not answered' }}</dd>
+        <dt>Description</dt><dd style="white-space:pre-wrap">{{ req.description }}</dd>
+        <dt>Requester email</dt><dd>{{ req.notification_status or 'Not sent' }}</dd>
+        {% if req.needs_review and req.status == 'New' %}<dt>Review</dt><dd class="warn">Hold for review: {{ req.review_reason }}</dd>{% endif %}
+        {% if req.alert_status %}<dt>On-call alert</dt><dd>{{ req.alert_status }}</dd>{% endif %}
+      </dl>
+    </section>
+  </div>
+
+  <div>
+    {% if req.status == 'New' %}
+    <section class="card">
+      <h2>Accept and create a work order</h2>
+      <form method="post" action="{{ url_for('main.accept_request', req_id=req.id) }}">
+        <label for="classification_id">Classification</label>
+        <select id="classification_id" name="classification_id" required>
+          {% for c in classifications %}<option value="{{ c.id }}" {% if c.value == 'Corrective' %}selected{% endif %}>{{ c.value }}</option>{% endfor %}
+        </select>
+        <label for="priority">Priority</label>
+        <select id="priority" name="priority">
+          {% for p in priorities %}<option {% if p == req.urgency %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+        <label for="assignee">Assign to</label>
+        <select id="assignee" name="assignee">
+          <option value="">Unassigned</option>
+          {% for value, label in assignee_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <label for="due_date">Due date (optional)</label>
+        <input id="due_date" type="date" name="due_date">
+        <button type="submit">Accept and email requester</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Reject</h2>
+      <form method="post" action="{{ url_for('main.reject_request', req_id=req.id) }}">
+        <label for="reason">Reason (required; the requester will see this)</label>
+        <textarea id="reason" name="reason" required></textarea>
+        <button type="submit" class="secondary">Reject and email requester</button>
+      </form>
+    </section>
+    {% elif req.status == 'Accepted' %}
+    <section class="card">
+      <h2>Accepted</h2>
+      <p>Work order: {% if req.work_order %}<a href="{{ url_for('main.work_order_detail', wo_id=req.work_order.id) }}">{{ req.work_order.number }}</a>{% endif %}</p>
+      <p class="muted">Decided {{ req.decided_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+    </section>
+    {% else %}
+    <section class="card">
+      <h2>Rejected</h2>
+      <p><strong>Reason given:</strong> {{ req.reject_reason }}</p>
+      <p class="muted">Decided {{ req.decided_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% if g.user.role in ('Administrator', 'Manager') %}
+<section class="card">
+  <h2>Delete request</h2>
+  <p class="muted small">Deletes this request if no work order came from it. Otherwise the request must stay.</p>
+  {{ delete_button('request', req.id, 'request') }}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card" style="max-width:460px;margin:40px auto">
+  {% if first_run %}
+    <h1>Set up sign-in</h1>
+    <p class="muted">No one has a password yet. Choose the person who will sign in first, usually the administrator, and set their sign-in name and password. You can set everyone else's from Users.</p>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('main.login') }}">
+      <label for="user_id">Person</label>
+      <select id="user_id" name="user_id" required>
+        {% for p in people %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.role }})</option>{% endfor %}
+      </select>
+      <label for="ln">Sign-in name</label>
+      <input id="ln" type="text" name="login_name" required autocomplete="username">
+      <label for="pw">Password (at least 8 characters)</label>
+      <input id="pw" type="password" name="password" required autocomplete="new-password">
+      <label for="pw2">Confirm password</label>
+      <input id="pw2" type="password" name="confirm" required autocomplete="new-password">
+      <button type="submit">Set up sign-in</button>
+    </form>
+  {% else %}
+    <h1>Sign in</h1>
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('main.login', next=request.args.get('next', '')) }}">
+      <label for="ln">Sign-in name</label>
+      <input id="ln" type="text" name="login_name" value="{{ login_name }}" required autocomplete="username" autofocus>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" name="password" required autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
