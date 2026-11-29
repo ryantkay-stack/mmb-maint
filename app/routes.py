@@ -412,6 +412,7 @@ def login():
     setup_code = current_app.config.get("SETUP_CODE") or ""
     no_passwords = db().scalar(select(sa_func.count(User.id)).where(User.password_hash.is_not(None))) == 0
     first_run = no_passwords and (setup_code != "" if hosted else True)
+    nobody_yet = first_run and db().scalar(select(sa_func.count(User.id))) == 0  # empty database
     error = None
     if no_passwords and hosted and not setup_code:
         error = ("No sign-in has been set up yet. Set MMB_SETUP_CODE on the server and restart the app, "
@@ -429,10 +430,18 @@ def login():
                         _record_failure(SETUP_FAILURE_KEY)
                         raise ValueError("The setup code is not right.")
                     _clear_failures(SETUP_FAILURE_KEY)
-                if user is None or not user.active:
+                if not nobody_yet and (user is None or not user.active):
                     raise ValueError("Choose the person who will sign in.")
                 if request.form.get("password") != request.form.get("confirm"):
                     raise ValueError("The two passwords don't match.")
+                if nobody_yet:
+                    # Empty database: there is no one to choose, so the form creates the first administrator.
+                    name = (request.form.get("display_name") or "").strip()
+                    if not name:
+                        raise ValueError("Enter your name.")
+                    user = User(display_name=name, role="Administrator", active=True)
+                    db().add(user)
+                    db().flush()
                 services.set_sign_in(user, request.form.get("login_name") or "", request.form.get("password"))
                 db().commit()
                 flash("Sign-in is set up. Sign in with the new password.", "ok")
@@ -459,6 +468,7 @@ def login():
     people = list(db().scalars(select(User).where(User.active.is_(True)).order_by(User.display_name))) \
         if first_run else []
     return render_template("login.html", first_run=first_run, people=people, error=error, hosted=hosted,
+                           nobody_yet=nobody_yet,
                            login_name=request.form.get("login_name", "") if request.method == "POST" else "")
 
 

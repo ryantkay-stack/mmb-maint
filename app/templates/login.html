@@ -12,10 +12,15 @@
       <input id="setup_code" type="password" name="setup_code" required autocomplete="off">
       <p class="muted">The setup code was given to you when the app was installed on the server.</p>
       {% endif %}
+      {% if nobody_yet %}
+      <label for="display_name">Your name</label>
+      <input id="display_name" type="text" name="display_name" required autocomplete="name">
+      {% else %}
       <label for="user_id">Person</label>
       <select id="user_id" name="user_id" required>
         {% for p in people %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.role }})</option>{% endfor %}
       </select>
+      {% endif %}
       <label for="ln">Sign-in name</label>
       <input id="ln" type="text" name="login_name" required autocomplete="username">
       <label for="pw">Password (at least 8 characters)</label>

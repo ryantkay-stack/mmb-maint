@@ -131,3 +131,20 @@ def test_hosted_refuses_default_or_short_secret(tmp_path):
 def test_setup_code_must_be_long_enough(tmp_path):
     with pytest.raises(RuntimeError):
         make_app(tmp_path, SETUP_CODE="too-short")
+
+
+def test_empty_database_setup_creates_first_administrator(tmp_path):
+    app = make_app(tmp_path, SETUP_CODE=CODE)
+    with app.extensions["session_factory"]() as db:
+        db.query(User).delete()
+        db.commit()
+    client = app.test_client()
+    page = client.get("/login", **HTTPS).get_data(as_text=True)
+    assert 'name="display_name"' in page and 'name="user_id"' not in page
+    client.post("/login", data={"display_name": "Ryan", "login_name": "ryan", "password": "longenough1",
+                                "confirm": "longenough1", "setup_code": CODE}, **HTTPS)
+    with app.extensions["session_factory"]() as db:
+        admin = db.query(User).filter(User.login_name == "ryan").one()
+        assert admin.role == "Administrator" and admin.password_hash
+    resp = client.post("/login", data={"login_name": "ryan", "password": "longenough1"}, **HTTPS)
+    assert resp.status_code == 302

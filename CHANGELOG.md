@@ -1,5 +1,10 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.07
+
+- Setup code route on an empty database: the first sign-in page asks for your name and creates the first administrator. Before, it listed people to choose from and had no one to pick.
+- Deployment guide for hosting on AWS Lightsail (docs/AWS_DEPLOYMENT.md).
+
 ## Maj Management CMMS Alpha 1.06
 
 - Hosted installs (MMB_HOSTED=1) no longer block the first sign-in. Set MMB_SETUP_CODE (at least 16 characters) on the server and the first sign-in page asks for it; setup closes once any password exists. Wrong codes are rate-limited like sign-in attempts.
