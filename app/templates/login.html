@@ -7,6 +7,11 @@
     <p class="muted">No one has a password yet. Choose the person who will sign in first, usually the administrator, and set their sign-in name and password. You can set everyone else's from Users.</p>
     {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
     <form method="post" action="{{ url_for('main.login') }}">
+      {% if hosted %}
+      <label for="setup_code">Setup code</label>
+      <input id="setup_code" type="password" name="setup_code" required autocomplete="off">
+      <p class="muted">The setup code was given to you when the app was installed on the server.</p>
+      {% endif %}
       <label for="user_id">Person</label>
       <select id="user_id" name="user_id" required>
         {% for p in people %}<option value="{{ p.id }}">{{ p.display_name }} ({{ p.role }})</option>{% endfor %}

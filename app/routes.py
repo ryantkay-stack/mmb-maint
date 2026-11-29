@@ -7,6 +7,7 @@ in v1.
 Location hierarchy: Property → Building → Floor → Unit → Room.
 """
 import datetime as dt
+import hmac
 import io
 import json
 import mimetypes
@@ -348,6 +349,7 @@ PUBLIC_ENDPOINTS = {
     "main.act_as",  # development switcher; it refuses unless MMB_DEV_SWITCHER=1
 }
 LOCAL_ADDRESSES = ("127.0.0.1", "::1")
+SETUP_FAILURE_KEY = "__setup_code__"  # wrong setup codes share the same lockout counter
 
 
 @bp.before_app_request
@@ -403,16 +405,30 @@ def _clear_failures(name: str) -> None:
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    # Hosted installs use Microsoft sign-in, so the first-run password setup is never offered there.
-    first_run = (not current_app.config.get("HOSTED")) and \
-        db().scalar(select(sa_func.count(User.id)).where(User.password_hash.is_not(None))) == 0
+    # No password exists yet. A local install sets up the first sign-in from the computer it runs on.
+    # A hosted install has no local screen, so it offers the setup only when MMB_SETUP_CODE is set,
+    # and then the form asks for that code. Once any password exists, setup closes for good.
+    hosted = bool(current_app.config.get("HOSTED"))
+    setup_code = current_app.config.get("SETUP_CODE") or ""
+    no_passwords = db().scalar(select(sa_func.count(User.id)).where(User.password_hash.is_not(None))) == 0
+    first_run = no_passwords and (setup_code != "" if hosted else True)
     error = None
-    if first_run and request.remote_addr not in LOCAL_ADDRESSES:
+    if no_passwords and hosted and not setup_code:
+        error = ("No sign-in has been set up yet. Set MMB_SETUP_CODE on the server and restart the app, "
+                 "or create the first sign-in with the set-sign-in command on the server.")
+    if first_run and not hosted and request.remote_addr not in LOCAL_ADDRESSES:
         abort(403)  # the first sign-in is set up from the computer the app runs on
     if request.method == "POST":
         if first_run:
             user = db().get(User, request.form.get("user_id") or "")
             try:
+                if hosted:
+                    if _is_locked(SETUP_FAILURE_KEY):
+                        raise ValueError(f"Too many wrong setup codes. Wait {LOCK_MINUTES} minutes and try again.")
+                    if not hmac.compare_digest(request.form.get("setup_code", "").strip(), setup_code):
+                        _record_failure(SETUP_FAILURE_KEY)
+                        raise ValueError("The setup code is not right.")
+                    _clear_failures(SETUP_FAILURE_KEY)
                 if user is None or not user.active:
                     raise ValueError("Choose the person who will sign in.")
                 if request.form.get("password") != request.form.get("confirm"):
@@ -442,7 +458,7 @@ def login():
                 error = "That sign-in name and password don't match."
     people = list(db().scalars(select(User).where(User.active.is_(True)).order_by(User.display_name))) \
         if first_run else []
-    return render_template("login.html", first_run=first_run, people=people, error=error,
+    return render_template("login.html", first_run=first_run, people=people, error=error, hosted=hosted,
                            login_name=request.form.get("login_name", "") if request.method == "POST" else "")
 
 

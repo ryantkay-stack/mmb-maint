@@ -174,6 +174,11 @@ def _apply_cookie_and_hosting_settings(app: Flask) -> None:
     key, secure cookies, an 8-hour session limit, and trust in the reverse proxy's headers."""
     hosted = os.environ.get("MMB_HOSTED") == "1" or bool(app.config.get("HOSTED"))
     app.config["HOSTED"] = hosted
+    # Setup code for the first sign-in on a hosted install (see the login page). It must be long enough to guess-proof.
+    setup_code = os.environ.get("MMB_SETUP_CODE", "").strip() or app.config.get("SETUP_CODE", "")
+    if hosted and setup_code and len(setup_code) < 16:
+        raise RuntimeError("MMB_SETUP_CODE must be at least 16 characters.")
+    app.config["SETUP_CODE"] = setup_code if hosted else ""
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",

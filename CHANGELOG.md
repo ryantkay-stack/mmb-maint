@@ -1,5 +1,12 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.06
+
+- Hosted installs (MMB_HOSTED=1) no longer block the first sign-in. Set MMB_SETUP_CODE (at least 16 characters) on the server and the first sign-in page asks for it; setup closes once any password exists. Wrong codes are rate-limited like sign-in attempts.
+- Without MMB_SETUP_CODE on a hosted install, the first administrator is created on the server with `flask --app app set-sign-in`.
+- Local installs are unchanged: first sign-in is still set up only from the computer the app runs on.
+- No Microsoft sign-in is included in this build.
+
 ## Maj Management CMMS Alpha 1.05
 
 - New report builder (Reports in the side menu, under Report builder). Anyone signed in can build, run, copy, print and export reports. Only the owner can change or delete a report.
