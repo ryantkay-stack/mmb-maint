@@ -1,5 +1,9 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.08
+
+- Deployment guide rewritten for the proof of concept: CloudFront with HTTPS in front of an EC2 server with an Elastic IP (docs/AWS_DEPLOYMENT.md). The Lightsail version is in the 1.07 release.
+
 ## Maj Management CMMS Alpha 1.07
 
 - Setup code route on an empty database: the first sign-in page asks for your name and creates the first administrator. Before, it listed people to choose from and had no one to pick.

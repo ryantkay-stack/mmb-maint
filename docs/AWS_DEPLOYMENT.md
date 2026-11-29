@@ -1,93 +1,102 @@
-# Hosting Maj Management CMMS on AWS Lightsail
+# Hosting Maj Management CMMS on AWS (proof of concept)
 
-This guide sets up the app on one small AWS Lightsail server, reachable at `maint.majmgmt.com`, with HTTPS. It is written for a pilot of one to five people. It assumes you can use a terminal and SSH, but nothing more.
+This guide sets up the app for a proof of concept at `maint.majmgmt.com`, with HTTPS, on AWS. It is written for one to five people. You need to be comfortable with a terminal and SSH.
 
-Not yet tested end to end. Follow it once on a test server before you rely on it, and note anything that differs.
+The proof of concept runs in your own AWS account. If it is approved, the same design moves to the company's AWS account (section 17).
+
+**Status:** this has not been run end to end. Treat the first complete run as the test. Items I could not confirm are marked **(check)**.
 
 ## 1. What you are building
 
 ```
-Browser ──HTTPS──▶ maint.majmgmt.com (company DNS: A record)
+Browser ──HTTPS──▶ maint.majmgmt.com      (company DNS: CNAME → dxxxx.cloudfront.net)
                         │
-                        ▼ static IP (Lightsail, free while attached)
-        ┌────────────────────────────────────────────┐
-        │ Lightsail instance, Ubuntu, $7/month plan  │
-        │  nginx :443 (HTTPS, Let's Encrypt)         │
-        │     │                                      │
-        │     ▼ 127.0.0.1:8000                       │
-        │  gunicorn → the app (one process)          │
-        │     │                                      │
-        │  SQLite file + uploads folder              │
-        │  /var/lib/mmb                              │
-        │                                            │
-        │  systemd timers: midnight PM run,          │
-        │                  nightly backup            │
-        └────────────────────────────────────────────┘
+                        ▼
+              CloudFront distribution      (TLS certificate from ACM, caching OFF)
+                        │  HTTP, port 80, over AWS's network
+                        ▼  allowed only from CloudFront's address list
+        ┌──────────────────────────────────────────────┐
+        │ EC2 server (Ubuntu), Elastic IP attached      │
+        │  nginx :80  → adds the headers the app needs  │
+        │     │                                         │
+        │     ▼ 127.0.0.1:8000                          │
+        │  gunicorn → the app (one process)             │
+        │     │                                         │
+        │  SQLite file + uploads  /var/lib/mmb          │
+        │  timers: midnight PM run, nightly backup      │
+        └──────────────────────────────────────────────┘
 ```
 
-Costs for the pilot: the $7/month Lightsail plan, a free static IP while it stays attached, and free Let's Encrypt certificates. Backups are extra if you turn on Lightsail snapshots (check the price on the Lightsail pricing page before you do). Keep the instance in the same AWS account as your snapshots.
+Why this design: CloudFront needs its origin to be an AWS DNS name, and a server with an Elastic IP has one (its "public DNS" name). A raw IP address can't be used as a CloudFront origin. Lightsail gives an IP only, so this design uses EC2.
 
-## 2. Before you start
+**A note on encryption:** the HTTPS certificate sits on CloudFront, so visitors are encrypted end to end up to CloudFront. The leg from CloudFront to the server is plain HTTP inside AWS's network. The server's security group accepts only CloudFront's addresses on port 80, so nothing else can reach it. Any other reach to the server is blocked, and this is the control that matters, so test it (section 9).
 
-- An AWS account with billing enabled. Set a billing alert at $10 in the AWS Billing console.
-- The company's DNS contact, to add one DNS record (step 4).
-- Your SSH key pair. Lightsail creates one when you make the instance; keep the downloaded `.pem` file safe.
-- The app release zip, for example `Maj Management CMMS Alpha 1.07.zip`.
+## 2. Costs for the proof of concept
 
-Commands below are for Ubuntu. Lines starting with `$` are typed on the server. Lines in `[brackets]` are placeholders you replace.
+| Item | Approximate cost | Source |
+| --- | --- | --- |
+| EC2 t4g.micro, on demand | about $6/month | Third-party calculator, $0.0084/hour: [Holori](https://calculator.holori.com/aws/ec2/t4g.micro/us-east-1). Check AWS's price page. |
+| Elastic IP / public IPv4 address | $0.005/hour, about $3.65/month | [AWS blog](https://aws.amazon.com/th/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/). New accounts get 750 free hours a month for 12 months. |
+| EBS volume, 20 GB gp3 | a few dollars a month **(check)** | AWS pricing page |
+| CloudFront | free for this scale | Free tier: 1 TB transfer and 10 million requests a month, [AWS CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go) |
+| ACM certificate | free **(check)** | AWS ACM pricing page |
+| Let's Encrypt | not used in this design | |
+| Daily volume snapshots | extra, check price first | |
 
-## 3. Create the server
+Set a billing alert at $10 before you start (AWS Billing console). If your account is on the free tier, the first 12 months may cost less than the totals above. Check your Free Tier page.
 
-1. In the Lightsail console, **Create instance**. Pick the **Linux/Unix** platform, the **Ubuntu** blueprint (the current LTS version offered), and the **$7/month** plan (1 GB RAM, 40 GB SSD). Choose the US region closest to Philadelphia that Lightsail offers. Name it `mmb-maint`.
-2. Under **Networking**, create a **static IP** and attach it to the instance. Note the address; it is `[SERVER_IP]` below.
-3. Under the instance's **Networking** tab, set the firewall rules:
-   - SSH (22): **restrict to your own IP address**, not "any".
-   - HTTP (80) and HTTPS (443): any.
-   - Remove any other open ports.
-4. Under **Snapshots**, turn on **automatic snapshots**. These are your main backup. Check the price first.
+## 3. Before you start
+
+- AWS account with billing enabled and a billing alert set.
+- Your SSH key pair. Create one in EC2 when you launch the server and keep the `.pem` file safe.
+- The company's DNS contact, to add two records (section 10).
+- The app release zip, for example `Maj Management CMMS Alpha 1.08.zip`.
+- Choose **us-east-1 (N. Virginia)** for the server. The CloudFront certificate must be in us-east-1 regardless, and keeping everything in one region is simpler.
+
+Commands in this guide are for Ubuntu. Lines starting with `$` are typed on the server. Text in `[brackets]` is a placeholder. The two names used throughout:
+- `[ORIGIN_DNS]`: the server's public DNS name, from the EC2 console (section 4).
+- `[CLOUDFRONT_HOST]`: the distribution's domain name, `dxxxx.cloudfront.net` (section 9b).
+
+## 4. Launch the server
+
+1. **EC2 → Launch instance.**
+   - Name: `mmb-poc`.
+   - AMI: **Ubuntu Server 24.04 LTS, 64-bit (Arm)**. This matches the t4g instance type.
+   - Instance type: **t4g.micro**.
+   - Key pair: create one and download it.
+   - Storage: **20 GB gp3**.
+2. **Security group** (create a new one, `mmb-origin`):
+   - Inbound **SSH (22)**: source **My IP** only.
+   - Inbound **HTTP (80)**: source **the managed prefix list `com.amazonaws.global.cloudfront.origin-facing`**, not "anywhere". Choose it from the list of prefix lists in the source box, or find its ID under VPC → Managed prefix lists in the same region. [AWS: limit access to CloudFront origins](https://aws.amazon.com/blogs/networking-and-content-delivery/limit-access-to-your-origins-using-the-aws-managed-prefix-list-for-amazon-cloudfront)
+   - No port 443 and no other ports.
+3. Launch.
+4. **Elastic IP:** EC2 → Elastic IPs → Allocate, then Associate it with `mmb-poc`. The address stays the same across stops and starts, and so does its public DNS name.
+5. **Copy the public DNS name** shown for the instance (or the Elastic IP's details). It looks like `ec2-[address].compute-1.amazonaws.com` in us-east-1 **(check the exact format in your console)**. This is `[ORIGIN_DNS]`.
 
 Connect:
 
 ```
-$ ssh -i [path-to-key.pem] ubuntu@[SERVER_IP]
+$ ssh -i [path-to-key.pem] ubuntu@[ORIGIN_DNS]
 ```
 
-Update the system and install what the app needs:
+## 5. Prepare the server
 
 ```
 $ sudo apt update && sudo apt upgrade -y
-$ sudo apt install -y python3-venv python3-pip nginx certbot python3-certbot-nginx sqlite3 unzip
+$ sudo apt install -y python3-venv python3-pip nginx sqlite3 unzip unattended-upgrades
+$ sudo dpkg-reconfigure -plow unattended-upgrades    # answer Yes
 $ sudo timedatectl set-timezone America/New_York
 ```
 
-The timezone matters: the midnight PM run uses the server's clock.
-
-Turn on automatic security updates:
+A small swap file protects a 1 GB server from running out of memory during reports:
 
 ```
-$ sudo apt install -y unattended-upgrades
-$ sudo dpkg-reconfigure -plow unattended-upgrades   # answer Yes
+$ sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile
+$ sudo mkswap /swapfile && sudo swapon /swapfile
+$ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-## 4. Point the name at the server (company DNS)
-
-Ask the person who manages `majmgmt.com` to add one record:
-
-> Please add a DNS **A** record:
-> `maint.majmgmt.com` → `[SERVER_IP]`, TTL 300 seconds.
-> Please don't add any other records for `maint`.
-
-Why an A record and not a CNAME: a CNAME has to point to another hostname. Lightsail gives the server a static IP, not a hostname, so the record has to point at the IP.
-
-Check it from your computer once it's added (this may take a few minutes):
-
-```
-$ nslookup maint.majmgmt.com
-```
-
-It should return `[SERVER_IP]`. Don't continue to step 9 (HTTPS) until it does.
-
-## 5. Set up folders and a service account
+Create the service account and folders:
 
 ```
 $ sudo useradd --system --home /opt/mmb-maint --shell /usr/sbin/nologin mmb
@@ -97,52 +106,43 @@ $ sudo chown -R mmb:mmb /var/lib/mmb /var/backups/mmb
 
 ## 6. Install the app
 
-Copy the zip to the server from your computer (run this on your computer, in the folder with the zip):
+From your computer, copy the zip to the server (run this in the folder that holds the zip):
 
 ```
-$ scp -i [path-to-key.pem] "Maj Management CMMS Alpha 1.07.zip" ubuntu@[SERVER_IP]:/tmp/
+$ scp -i [path-to-key.pem] "Maj Management CMMS Alpha 1.08.zip" ubuntu@[ORIGIN_DNS]:/tmp/
 ```
 
 On the server:
 
 ```
-$ sudo unzip -q "/tmp/Maj Management CMMS Alpha 1.07.zip" -d /opt/
-$ sudo mv "/opt/Maj Management CMMS Alpha 1.07" /opt/mmb-1.07
-$ sudo ln -sfn /opt/mmb-1.07 /opt/mmb-maint
+$ sudo unzip -q "/tmp/Maj Management CMMS Alpha 1.08.zip" -d /opt/
+$ sudo mv "/opt/Maj Management CMMS Alpha 1.08" /opt/mmb-1.08
+$ sudo ln -sfn /opt/mmb-1.08 /opt/mmb-maint
+$ sudo python3 -m venv /opt/mmb-1.08/.venv
+$ sudo /opt/mmb-1.08/.venv/bin/pip install -r /opt/mmb-1.08/requirements.txt gunicorn
 ```
 
-Keeping each version in its own folder (`mmb-1.07`, `mmb-1.08`, ...) and pointing `/opt/mmb-maint` at the current one makes upgrades and rollbacks a one-line change (section 14).
+The code stays owned by root. Only the data folders belong to `mmb`, so the app cannot change its own code. Each version has its own folder, so upgrades and rollbacks are a one-line change (section 13).
 
-Create the Python environment and install the app plus the production server (gunicorn is for Linux, so it's installed here, not in `requirements.txt`):
-
-```
-$ sudo python3 -m venv /opt/mmb-1.07/.venv
-$ sudo /opt/mmb-1.07/.venv/bin/pip install -r /opt/mmb-1.07/requirements.txt gunicorn
-```
-
-The code stays owned by root and only the data folders belong to `mmb`, so the app can't change its own code.
-
-## 7. Create the settings file
+## 7. Settings, first administrator, and the app service
 
 Generate the two secrets:
 
 ```
-$ python3 -c "import secrets; print(secrets.token_urlsafe(48))"    # use for MMB_SECRET_KEY
-$ python3 -c "import secrets; print(secrets.token_urlsafe(18))"    # use for MMB_SETUP_CODE
+$ python3 -c "import secrets; print(secrets.token_urlsafe(48))"    # MMB_SECRET_KEY
+$ python3 -c "import secrets; print(secrets.token_urlsafe(18))"    # MMB_SETUP_CODE
 ```
 
-Create `/etc/mmb/mmb.env`:
+Create the settings file:
 
 ```
 $ sudo nano /etc/mmb/mmb.env
 ```
 
-Contents (replace the two placeholders):
-
 ```
 MMB_HOSTED=1
-MMB_SECRET_KEY=[first generated value, at least 32 characters]
-MMB_SETUP_CODE=[second generated value, at least 16 characters]
+MMB_SECRET_KEY=[first value, at least 32 characters]
+MMB_SETUP_CODE=[second value, at least 16 characters]
 DATABASE_URL=sqlite:////var/lib/mmb/mmb.db
 MMB_UPLOADS=/var/lib/mmb/uploads
 MMB_OUTBOX=/var/lib/mmb/outbox
@@ -150,21 +150,16 @@ MMB_TIMEZONE=America/New_York
 MMB_DEV_SWITCHER=0
 ```
 
-Notes:
-- `MMB_HOSTED=1` turns on secure cookies, the 8-hour session limit, and trust in the nginx headers. The app refuses to start if the secret key is the default or shorter than 32 characters.
-- `DATABASE_URL` has four slashes before an absolute path. That's correct.
-- `MMB_SETUP_CODE` is only used for the first sign-in. You can remove the line after step 9. It's harmless to leave, since the setup form closes once any password exists.
-- `MMB_DEV_SWITCHER` must stay `0`. It lets anyone act as any person without signing in.
-- Email settings (`MMB_SMTP_*`) aren't needed for the pilot. Leave them out.
-
-Lock the file down so only root and the `mmb` user can read it:
+- `MMB_HOSTED=1` turns on secure cookies, the 8-hour session limit, and trust in the proxy headers. The app refuses to start with the default secret or one under 32 characters.
+- `MMB_DEV_SWITCHER` must stay `0`. It would let anyone act as any person without signing in.
+- Remove `MMB_SETUP_CODE` after the first sign-in (section 7, "Create the database and the first administrator"). It is harmless to leave, since the setup form closes once any password exists.
 
 ```
 $ sudo chown root:mmb /etc/mmb/mmb.env
 $ sudo chmod 640 /etc/mmb/mmb.env
 ```
 
-Create a helper that runs the app's commands with the settings loaded:
+A helper that runs app commands with the settings loaded:
 
 ```
 $ sudo nano /usr/local/bin/mmb-flask
@@ -182,24 +177,16 @@ cd /opt/mmb-maint && exec /opt/mmb-maint/.venv/bin/flask --app app "$@"
 $ sudo chmod 755 /usr/local/bin/mmb-flask
 ```
 
-## 8. Create the database and the first administrator
-
-Creating the first sign-in can be done in two ways. Use either.
-
-**Option A: on the server (recommended for the first admin).** This uses the command line, so it doesn't depend on the web form.
+**Create the database and the first administrator** (command line; this does not depend on the web form):
 
 ```
 $ sudo -u mmb /usr/local/bin/mmb-flask init-db
 $ sudo -u mmb /usr/local/bin/mmb-flask set-sign-in ryan --name "Ryan" --role Administrator
 ```
 
-The command asks for a password twice, hidden. It is never written to a file.
+The command asks for a password twice, hidden. Do not run `flask seed`; it loads demo data.
 
-**Option B: in the browser.** Start the service (step 9), open `https://maint.majmgmt.com/login` after HTTPS is working, enter the setup code from `/etc/mmb/mmb.env`, your name, a sign-in name and a password. This works on an empty database since 1.07.
-
-Either way, do not run `flask seed`. It loads demo properties and fake work orders. The production database should start empty and hold only your real data.
-
-## 9. Run the app as a service
+**Run the app as a service:**
 
 ```
 $ sudo nano /etc/systemd/system/mmb.service
@@ -226,75 +213,137 @@ PrivateTmp=true
 WantedBy=multi-user.target
 ```
 
-Why one worker with threads: the app keeps its sign-in lockout counter in memory, and each worker process would keep its own. One process with 8 threads is plenty for five people.
-
-Start it:
+One worker with threads is deliberate: the sign-in lockout counter lives in memory, and each worker would keep its own copy.
 
 ```
 $ sudo systemctl daemon-reload
 $ sudo systemctl enable --now mmb
-$ sudo systemctl status mmb --no-pager
 $ curl -sI http://127.0.0.1:8000/login | head -1     # expect HTTP/1.1 200 OK
 ```
 
-If it fails, read the log: `sudo journalctl -u mmb -n 50 --no-pager`.
+If it fails: `sudo journalctl -u mmb -n 50 --no-pager`.
 
-The database tables are created the first time the app starts, so step 8 can be done before or after this step.
+## 8. nginx on the server (origin)
 
-## 10. Put nginx in front (HTTP first)
+nginx listens on port 80 and passes requests to the app. It reads the headers CloudFront sends so that the app knows the visitor used HTTPS.
 
 ```
 $ sudo nano /etc/nginx/sites-available/mmb
 ```
 
 ```nginx
+# Use CloudFront's record of the visitor's scheme; fall back to http if it is missing.
+map $http_cloudfront_forwarded_proto $mmb_proto {
+    default $http_cloudfront_forwarded_proto;
+    ""      http;
+}
+
 server {
-    listen 80;
-    server_name maint.majmgmt.com;
+    listen 80 default_server;
+    server_name _;
 
     client_max_body_size 25m;   # the app accepts uploads up to 25 MB
 
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $mmb_proto;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_read_timeout 60s;
     }
 }
 ```
 
-Enable it and remove the default site:
+Notes on the headers:
+- `X-Forwarded-Proto` comes from `CloudFront-Forwarded-Proto`, which CloudFront does send ([AWS: CloudFront request headers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-cloudfront-headers.html)). Without it, the app would think visitors use plain HTTP.
+- `X-Forwarded-For` here is CloudFront's address, not the visitor's. The app uses client addresses only for a local-setup check that doesn't apply in hosted mode, so this does not matter for the proof of concept.
+- `X-Forwarded-Host` depends on CloudFront forwarding the visitor's `Host` header, which the `AllViewer` request policy does (section 9).
 
 ```
-$ sudo ln -sf /etc/nginx/sites-available/mmb /etc/nginx/sites-enabled/mmb
 $ sudo rm -f /etc/nginx/sites-enabled/default
+$ sudo ln -sf /etc/nginx/sites-available/mmb /etc/nginx/sites-enabled/mmb
 $ sudo nginx -t
 $ sudo systemctl reload nginx
 ```
 
-Check from your computer: `http://maint.majmgmt.com/login` should show the sign-in page. If it doesn't, the DNS record (step 4) isn't live yet.
+Test on the server: `curl -sI -H "CloudFront-Forwarded-Proto: https" http://127.0.0.1/login | head -1` should return `200 OK`.
 
-## 11. Turn on HTTPS
+## 9. CloudFront distribution
 
-This needs the DNS record from step 4 to be working.
+Create the certificate first (step 9a), then the distribution (9b), then the company records (section 10).
+
+### 9a. Certificate
+
+1. Switch the console region to **US East (N. Virginia)**. The certificate must be in this region for CloudFront ([AWS: CloudFront certificate requirements](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html)).
+2. **Certificate Manager → Request a public certificate.** Domain: `maint.majmgmt.com`. Validation: **DNS**.
+3. ACM shows a CNAME record name and value to add. Keep the page open. The company adds the record in section 10. The certificate changes to **Issued** after that.
+
+### 9b. Distribution
+
+1. **CloudFront → Create distribution.**
+2. **Origin:**
+   - Origin domain: `[ORIGIN_DNS]` (type it in, or pick it from the list).
+   - Protocol: **HTTP only**.
+   - HTTP port: 80.
+   - Response timeout: **60 seconds** (the default is 30; reports can take up to 20 seconds) **(check the option name in the console)**.
+3. **Default cache behavior:**
+   - Viewer protocol policy: **Redirect HTTP to HTTPS**.
+   - Allowed HTTP methods: **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE** (the app saves with POST and PUT-style requests).
+   - Cache policy: **CachingDisabled** (managed). The app's pages are personal and change often, so caching must stay off.
+   - Origin request policy: **AllViewer** (managed). It forwards all headers, cookies and query strings, including `Host` ([AWS: managed origin request policies](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-origin-request-policies.html)). Sign-in cookies depend on it.
+4. **Settings:**
+   - Alternate domain name (CNAME): `maint.majmgmt.com`.
+   - Custom SSL certificate: the certificate from step 9a (it must show **Issued**, or it will not appear in the list).
+   - Price class: the cheapest class that includes North America, since all users are in the US **(check the names in the console)**.
+   - Web Application Firewall: **off** for the proof of concept.
+5. **Create distribution.** It takes a few minutes to deploy. Note its **Distribution domain name** (`[CLOUDFRONT_HOST]`, for example `dxxxx.cloudfront.net`).
+
+Test the path before any DNS work. Use the CloudFront name directly (the certificate is for `maint`, so a browser warning is expected here):
 
 ```
-$ sudo certbot --nginx -d maint.majmgmt.com --redirect -m [your-email] --agree-tos --no-eff-email
+$ curl -sI https://[CLOUDFRONT_HOST]/login | head -1     # expect HTTP/2 200
 ```
 
-Certbot rewrites the nginx file to serve HTTPS and redirect HTTP to it. The certificate renews itself. Test renewal:
+## 10. Company DNS records (two, one time)
+
+Send this to the company's DNS contact:
+
+> Please add two DNS records for `majmgmt.com`:
+>
+> 1. **Certificate validation:** CNAME `[ACM name from the certificate page]` → `[ACM value from the certificate page]`. This proves we control the name for a certificate. It does not send any traffic.
+> 2. **Application:** CNAME `maint.majmgmt.com` → `[CLOUDFRONT_HOST]`, TTL 300 seconds.
+>
+> Please don't add any other records for `maint`.
+
+After it's added, check from your computer:
 
 ```
-$ sudo certbot renew --dry-run
+$ nslookup maint.majmgmt.com          # should show [CLOUDFRONT_HOST]
+$ nslookup [ACM validation name]      # should show the ACM value
 ```
 
-The app's secure cookies only work over HTTPS, so sign-in fails if this step is skipped.
+Once the certificate shows **Issued** in the console, the distribution picks it up. Then:
 
-## 12. Daily preventive maintenance run
+```
+$ curl -sI https://maint.majmgmt.com/login | head -1     # expect HTTP/2 200
+```
 
-The app creates work orders for due PM schedules. On a laptop, the Windows launcher does this; on a server nothing does, so set up a timer:
+Open `https://maint.majmgmt.com` in a browser and sign in. The browser should show a padlock with no warnings.
+
+## 11. Check that the server is locked to CloudFront
+
+From your computer, try the server directly:
+
+```
+$ curl -m 10 -sI http://[ORIGIN_DNS]/login | head -1
+```
+
+It should **time out or fail**, because your computer is not a CloudFront address. The same request through `https://maint.majmgmt.com/login` must work. If the direct request works, the security group is wrong: fix it before going further.
+
+## 12. Daily PM run and backups
+
+Nothing runs the preventive maintenance job on a server by itself. This timer does.
 
 ```
 $ sudo nano /etc/systemd/system/mmb-pm.service
@@ -327,17 +376,7 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-```
-$ sudo systemctl daemon-reload
-$ sudo systemctl enable --now mmb-pm.timer
-$ systemctl list-timers mmb-pm.timer --no-pager
-```
-
-Running it more than once a day is harmless, so `Persistent=true` (run a missed job at the next boot) is safe.
-
-## 13. Nightly backups
-
-Lightsail snapshots protect against losing the whole server. These local copies protect against bad data changes and make single-file restores easy.
+Backups: a nightly copy of the database and uploads on the same volume, kept for 14 days.
 
 ```
 $ sudo nano /usr/local/bin/mmb-backup
@@ -355,11 +394,6 @@ find "$DEST" -type f -mtime +14 -delete
 
 ```
 $ sudo chmod 755 /usr/local/bin/mmb-backup
-```
-
-Schedule it at 01:30 daily, the same way as the PM timer:
-
-```
 $ sudo nano /etc/systemd/system/mmb-backup.service
 ```
 
@@ -390,95 +424,92 @@ Persistent=true
 WantedBy=timers.target
 ```
 
+Turn the timers on and run the backup once to test:
+
 ```
 $ sudo systemctl daemon-reload
-$ sudo systemctl enable --now mmb-backup.timer
-$ sudo systemctl start mmb-backup.service      # run once now to test
+$ sudo systemctl enable --now mmb-pm.timer mmb-backup.timer
+$ sudo systemctl start mmb-backup.service
 $ ls -lh /var/backups/mmb
 ```
 
-Keep local copies for 14 days. Local files are lost if the instance is lost, which is why the Lightsail snapshots matter.
+Local copies are lost if the volume is lost. For the proof of concept, also take an **EBS snapshot** of the volume, either manually before each change or with Amazon Data Lifecycle Manager (check its price first). Those snapshots are the real protection.
 
-**Test a restore once** before you rely on it:
+**Test a restore once** before relying on it: stop `mmb`, copy the newest backup over `/var/lib/mmb/mmb.db`, fix the owner (`sudo chown mmb:mmb`), start `mmb`, sign in and check the data.
 
-```
-$ sudo systemctl stop mmb
-$ sudo cp /var/lib/mmb/mmb.db /var/lib/mmb/mmb-before-test.db
-$ sudo cp /var/backups/mmb/[newest mmb-*.db file] /var/lib/mmb/mmb.db
-$ sudo chown mmb:mmb /var/lib/mmb/mmb.db
-$ sudo systemctl start mmb
-```
+## 13. Upgrading
 
-Sign in and check the data looks right. Then remove the test copy: `sudo rm /var/lib/mmb/mmb-before-test.db`.
-
-## 14. Upgrading to a new version
-
-1. Take a backup now: `sudo systemctl start mmb-backup.service`, and take a manual Lightsail snapshot.
-2. Copy the new zip to `/tmp/` and unpack it to a new folder, then create its environment:
-   ```
-   $ sudo unzip -q "/tmp/Maj Management CMMS Alpha 1.08.zip" -d /opt/
-   $ sudo mv "/opt/Maj Management CMMS Alpha 1.08" /opt/mmb-1.08
-   $ sudo python3 -m venv /opt/mmb-1.08/.venv
-   $ sudo /opt/mmb-1.08/.venv/bin/pip install -r /opt/mmb-1.08/requirements.txt gunicorn
-   ```
+1. Back up: `sudo systemctl start mmb-backup.service`, and take an EBS snapshot.
+2. Unpack the new version next to the old one and build its environment (the same commands as section 6, with the new version number).
 3. Switch over:
    ```
    $ sudo systemctl stop mmb
-   $ sudo ln -sfn /opt/mmb-1.08 /opt/mmb-maint
+   $ sudo ln -sfn /opt/mmb-[new version] /opt/mmb-maint
    $ sudo systemctl start mmb
    ```
-4. Check the sign-in page loads, sign in, and check the Users page opens.
+4. Sign in and run the checks in section 14.
 
-Rollback: stop the service, point `/opt/mmb-maint` back at the previous folder, and start it again. **Database migrations are one-way.** If the new version changed the data, also restore the backup taken in step 1, or the older version may not work with the newer data. The release notes (CHANGELOG.md) say when a version changes existing data.
+CloudFront needs no change, and no cache needs clearing, since caching is off.
 
-## 15. Smoke test after any change
+Rollback: stop the service, point `/opt/mmb-maint` back at the old folder, start it. **Database migrations are one-way.** If the new version changed data, also restore the backup from step 1. The CHANGELOG says when a version changes existing data.
 
-- Sign in with your own account; sign out; sign in again.
-- Sign in as a second person (create one from Users) to confirm a second sign-in works.
-- Open a work order, change its status, and confirm the change appears in the audit log.
-- Open a PM schedule and confirm its next due date shows.
-- Run a report from the Report builder and export it to Excel.
-- Confirm `http://maint.majmgmt.com` redirects to HTTPS and the certificate is valid.
-- Check `sudo journalctl -u mmb -n 50` shows no errors.
+## 14. Checks after any change
 
-## 16. Security checklist
+- Sign in, sign out, and sign in again, through `https://maint.majmgmt.com`.
+- Sign in as a second person (create one under Users) to confirm a second sign-in works.
+- Open a work order, change its status, and confirm the change shows in the audit log.
+- Open a PM schedule and confirm its next due date.
+- Run a report in the Report builder and export it to Excel.
+- Upload a photo of about 15 MB to a work order. CloudFront's own request-size limit **(check)** must allow it. If the upload fails, a larger request limit is needed.
+- Confirm the server is still locked (section 11).
+- Check `sudo journalctl -u mmb -n 50 --no-pager` shows no errors.
 
-- SSH: key login only. In `/etc/ssh/sshd_config`, set `PasswordAuthentication no` and `PermitRootLogin no`, then `sudo systemctl restart ssh`. Keep your existing session open until you've confirmed a new login works.
-- Lightsail firewall: SSH limited to your IP; only 80 and 443 open to the world.
+## 15. Security checklist
+
+- Security group: SSH from your IP only; port 80 from the CloudFront prefix list only; nothing else.
+- SSH key login only. In `/etc/ssh/sshd_config`, set `PasswordAuthentication no` and `PermitRootLogin no`, then `sudo systemctl restart ssh`. Keep your current session open until a new login works.
 - `/etc/mmb/mmb.env` is readable only by root and `mmb`. Never paste its contents into email or chat.
-- `MMB_DEV_SWITCHER` stays `0`. `MMB_HOSTED` stays `1`.
-- Use strong passwords for every account. Repeated wrong passwords lock the sign-in name for 15 minutes.
-- Remove `MMB_SETUP_CODE` from the settings file once the first administrator exists, and restart the service.
-- Keep automatic security updates on (step 3).
+- `MMB_HOSTED=1` and `MMB_DEV_SWITCHER=0` stay as they are.
+- Strong passwords for every account. Five wrong attempts lock the sign-in name for 15 minutes.
+- Remove `MMB_SETUP_CODE` from the settings file after the first administrator exists, then restart `mmb`.
+- Automatic security updates stay on (section 5).
+- The proof of concept has no Web Application Firewall. Add one before real users depend on the system (costs extra).
 
-## 17. Handing the server to the company later
+## 16. Known limits
 
-If the company takes over the hosting, the moves are:
+- **Traffic from CloudFront to the server is not encrypted.** It's limited to CloudFront's addresses by the security group. Upgrading this needs a certificate for a name that resolves to the server, which AWS-provided names can't get.
+- **If the Elastic IP is released**, the server's public DNS name changes and the CloudFront origin must be updated. Keep the address attached.
+- **One database file on one server.** Fine for five people. Move to PostgreSQL (`DATABASE_URL`) before growing beyond that.
+- **Uploads stay on the server's volume.** Watch free space with `df -h`.
+- **No password reset by email.** An administrator sets a new password for a locked-out person on the Users page.
+- **No email** until the `MMB_SMTP_*` settings are filled in.
+- **The sign-in lockout is per process**, so it resets on restart.
+- **Not run end to end.** Section 14 is the first real test.
 
-1. Take a final backup and a Lightsail snapshot.
-2. Move the data to a new server built with this guide: copy the newest database backup and the uploads folder. Moving a Lightsail snapshot to another account is possible, but I haven't verified the steps, so check the AWS documentation first.
-3. Ask the company's DNS contact to change the A record to the new server's IP. Nothing else in the app changes.
-4. Rotate `MMB_SECRET_KEY` on the new server. Everyone signs in again.
-5. Keep the old server running for a few days, then stop it.
+## 17. Moving to the company's AWS account later
 
-## 18. Known limits for the pilot
+CloudFront can move an alternate domain name (`maint.majmgmt.com`) from one distribution to another, including between accounts. For cross-account moves, a DNS record proves the domain's ownership ([AWS: moving alternate domain names](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/alternate-domain-names-move-create-target.html)). That lets you keep the same certificate and avoid a new validation.
 
-- **One database file, one server.** Fine for five people. If the team grows, move to PostgreSQL (the app supports it through `DATABASE_URL`) and consider a larger server.
-- **Uploads are stored on the server's disk.** Backups cover them, but storage space is limited to the 40 GB disk. Watch free space with `df -h`.
-- **No password reset by email.** An administrator sets a new password for a locked-out person from the Users page.
-- **No email from the app** until the `MMB_SMTP_*` settings are filled in.
-- **The sign-in lockout is per process.** It resets when the service restarts. This is acceptable for a single-process server.
-- **Not tested end to end on Lightsail.** The checks in section 15 are the first real test. Run them yourself before inviting users.
+Steps, in order:
+1. In the company's account, build the same EC2 server, security group and settings (sections 4 to 8), with the same release version.
+2. Copy the newest database backup and the uploads folder to the new server. Start the service, and run section 14's checks against the new server directly.
+3. Ask the company for an ACM certificate in us-east-1, or move the existing certificate association, following the AWS procedure above **(check which applies)**.
+4. Create the company's distribution with the same settings as section 9b, pointing at the new server's public DNS name.
+5. Move the alternate domain name to the new distribution, then ask the company to add the verification record if AWS requires it.
+6. Change the `maint` CNAME target to the new distribution's name if it differs. **Lower the TTL to 300 seconds a day before the change.** After the change, the old server can be stopped.
 
-## 19. Quick reference
+Expect a short window during the switch. Test the whole path in a staging name first if the company allows it **(check with them)**.
+
+## 18. Quick reference
 
 | Task | Command |
 | --- | --- |
 | Restart the app | `sudo systemctl restart mmb` |
-| Read the app log | `sudo journalctl -u mmb -n 100 --no-pager` |
+| App log | `sudo journalctl -u mmb -n 100 --no-pager` |
 | Run an app command | `sudo -u mmb /usr/local/bin/mmb-flask [command]` |
 | Set or reset a sign-in | `sudo -u mmb /usr/local/bin/mmb-flask set-sign-in [name]` |
 | Run the PM job now | `sudo systemctl start mmb-pm.service` |
 | Back up now | `sudo systemctl start mmb-backup.service` |
-| Check certificate renewal | `sudo certbot renew --dry-run` |
-| Check disk space | `df -h /` |
+| Check the origin lock | `curl -m 10 -sI http://[ORIGIN_DNS]/login` (should fail) |
+| Check the site | `curl -sI https://maint.majmgmt.com/login` (should be 200) |
+| Disk space | `df -h /` |
