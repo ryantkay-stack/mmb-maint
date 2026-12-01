@@ -20,6 +20,10 @@ from .models import Base, User
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
+# Safari and Chrome need the web app manifest served with its proper type.
+import mimetypes  # noqa: E402
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
 # Brand settings: Maj Management (logo in static/logo.jpg, colors set in BRAND below).
 # When there are multiple companies, this moves into a tenant brand record.
 from .version import FULL_NAME, VERSION  # noqa: E402

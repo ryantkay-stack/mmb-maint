@@ -1,5 +1,9 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.10
+
+- Installable web app: add it to the home screen from Safari on iPhone (including the Duo) and it opens full screen with its own icon. Includes a web app manifest, home-screen icons and the Apple home-screen settings. No App Store or Mac needed.
+
 ## Maj Management CMMS Alpha 1.09
 
 - Phone layout for iPhones: no sideways scrolling on the top bar and wide tables, search fills the top row, and the top bar and menu clear the notch and home indicator.
