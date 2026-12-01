@@ -1,5 +1,10 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.09
+
+- Phone layout for iPhones: no sideways scrolling on the top bar and wide tables, search fills the top row, and the top bar and menu clear the notch and home indicator.
+- Larger tap targets for the top bar links and the collapsible headings; the menu's shadow no longer shows when it's closed.
+
 ## Maj Management CMMS Alpha 1.08
 
 - Deployment guide rewritten for the proof of concept: CloudFront with HTTPS in front of an EC2 server with an Elastic IP (docs/AWS_DEPLOYMENT.md). The Lightsail version is in the 1.07 release.
