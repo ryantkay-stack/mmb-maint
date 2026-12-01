@@ -1,5 +1,10 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.11
+
+- Inner display of iPhone Duo (about 600 to 800 px wide): the side menu stays beside the page as a narrow column, and the ☰ button still hides it.
+- Phones keep the slide-over menu, which now opens below 600 px instead of below 800 px.
+
 ## Maj Management CMMS Alpha 1.10
 
 - Installable web app: add it to the home screen from Safari on iPhone (including the Duo) and it opens full screen with its own icon. Includes a web app manifest, home-screen icons and the Apple home-screen settings. No App Store or Mac needed.

@@ -172,12 +172,19 @@ body.nav-closed .content { margin-left: 0; }
   border-radius: 6px; padding: 4px 10px; font-size: 18px; line-height: 1; cursor: pointer; width: auto;
 }
 .navtoggle:hover { background: rgba(255, 255, 255, .14); }
+/* Inner display of iPhone Duo (about 600 to 800 px wide): the menu stays as a narrow column
+   beside the page, so the larger screen shows the list and the page together. */
 @media (max-width: 800px) {
+  :root { --nav-w: 210px; }
+  .content { padding: 12px max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+}
+/* Phones (600 px and narrower): the menu slides over the page instead of taking up its width. */
+@media (max-width: 600px) {
   /* The shadow shows only when the menu is open; a closed menu's shadow would show as a grey edge. */
   .sidenav { width: min(300px, 85vw); transform: translateX(-100%); box-shadow: none;
     padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   body.nav-open .sidenav { transform: none; box-shadow: 4px 0 18px rgba(0, 0, 0, .3); }
-  .content { margin-left: 0; padding: 12px max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .content { margin-left: 0; }
 }
 
 /* PM schedules */
