@@ -306,9 +306,9 @@ def test_search_respects_visibility_and_roles(app, db, people):
     login_as(client, people["hvac"])
     assert b"Private zebra job" not in client.get("/search?q=zebra").data
     assert b"Vendors" not in client.get("/search?q=unit").data
-    assert b"People" not in client.get("/search?q=ryan").data
+    assert b"People" not in client.get("/search?q=administrator").data
     login_as(client, people["admin"])
-    assert b"People" in client.get("/search?q=ryan").data
+    assert b"People" in client.get("/search?q=administrator").data
     assert hidden.number.encode() in client.get(f"/search?q={hidden.number}").data
 
 

@@ -69,7 +69,7 @@ If it stops with "Build failed," scroll up to the first red error, copy the last
 1. Open the `dist` folder and double-click **Maj-Management-CMMS-Alpha-1.02.exe**.
 2. If Windows shows "Windows protected your PC," click **More info**, then **Run anyway**. This happens because the program isn't signed.
 3. The first time, the window says it's loading the pilot data. When it says the app is running, your browser opens to **http://127.0.0.1:5000/login**.
-4. **Set up sign-in (once).** The page says no one has a password yet. Choose **Ryan** in the Person box, type a sign-in name (for example `ryan`), and type a password of at least 8 characters, twice. Click **Set up sign-in**.
+4. **Set up sign-in (once).** The page says no one has a password yet. Choose **Site Administrator** in the Person box, type a sign-in name (for example `siteadmin`), and type a password of at least 8 characters, twice. Click **Set up sign-in**.
 5. Sign in with that name and password. The dashboard opens.
 6. **Keep the black program window open while you work.** Closing it stops the app.
 
@@ -87,7 +87,7 @@ Sign-in is set up from this computer only. Other people's passwords are set from
 - The Ranstead, 1813 Ranstead St, Philadelphia, PA 19103, with the short code RANS
 - A basement and floors 1 through 12. Floors 2–7 have nine units each (201–209 through 701–709), floors 8–12 have six each (801–806 through 1201–1206), and Floor 1 has nine common rooms (Mailroom, Elevator Lobby, Pet Wash Station, ADA Bathroom, Fire Control Center, Trash Room, Garage, Generator Room, Coffee Shop). The layout lives in `app/layout.py`.
 - Equipment at property, building, floor, and unit levels
-- Placeholder users: Ryan (Administrator), a property manager, two technicians, and a viewer. Placeholder people have no password until one is set on **Users**.
+- Placeholder users: Site Administrator (Administrator), a property manager, two technicians, and a viewer. Placeholder people have no password until one is set on **Users**.
 - Editable lists (classifications, trades, failure codes), and a weekly walkthrough checklist
 
 ## Where your data lives
@@ -522,7 +522,7 @@ Keep phone numbers in these settings. They are not shown in the app. If neither 
 
 ## Signing in and roles (new in 0.06)
 
-On first start, open **http://127.0.0.1:5000/login** from the same computer. Choose the person who signs in first (usually Ryan, the administrator), give them a sign-in name and a password of at least 8 characters, and sign in. Then add everyone else's sign-in from **Users**. Sign-in from another computer is only possible once someone has set up a password.
+On first start, open **http://127.0.0.1:5000/login** from the same computer. Choose the person who signs in first (usually the site administrator), give them a sign-in name and a password of at least 8 characters, and sign in. Then add everyone else's sign-in from **Users**. Sign-in from another computer is only possible once someone has set up a password.
 
 Roles are set per person and can be narrowed per property. On **Users**, pick the properties a person can see, then set their role at each one. "Same as above" uses the role set for the person. Administrators can see and change everything.
 

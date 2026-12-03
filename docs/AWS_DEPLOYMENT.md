@@ -181,7 +181,7 @@ $ sudo chmod 755 /usr/local/bin/mmb-flask
 
 ```
 $ sudo -u mmb /usr/local/bin/mmb-flask init-db
-$ sudo -u mmb /usr/local/bin/mmb-flask set-sign-in ryan --name "Ryan" --role Administrator
+$ sudo -u mmb /usr/local/bin/mmb-flask set-sign-in siteadmin --name "Site Administrator" --role Administrator
 ```
 
 The command asks for a password twice, hidden. Do not run `flask seed`; it loads demo data.

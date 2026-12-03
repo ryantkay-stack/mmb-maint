@@ -1,7 +1,7 @@
 # Maj Management CMMS: IT setup manual (beta hosting on Azure)
 
 For: the IT person setting up the beta server
-Owner: Ryan
+Owner: Project owner
 Status: this manual describes steps that are planned. Items marked **Code change needed** are not in the software yet and must be done by the developer before the step can succeed. Do not start the server build until the code changes in Part 1 are merged.
 
 Related documents in the repository: `docs/BETA_HOSTING.md` (architecture and cost), `docs/ENTRA_READINESS.md` (sign-in gaps), `docs/ENTRA_MIGRATION.md` (sign-in setup, to be written).
@@ -136,7 +136,7 @@ IT side:
 
 ---
 
-## Part 5: Open items for Ryan to decide
+## Part 5: Open items for the project owner to decide
 
 - Beta version numbering (1.0 or a different scheme).
 - Who administers Entra ID for majmgmt.com.

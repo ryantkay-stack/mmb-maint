@@ -171,7 +171,7 @@ def set_sign_in(user: User, login_name: str, password: str | None) -> None:
     from werkzeug.security import generate_password_hash
     login_name = (login_name or "").strip().lower()
     if not login_name or " " in login_name:
-        raise ValueError("Enter a sign-in name with no spaces, such as ryan.")
+        raise ValueError("Enter a sign-in name with no spaces, such as siteadmin.")
     if password is None and not user.password_hash:
         raise ValueError("Set a password for this person as well.")
     if password is not None:

@@ -14,7 +14,7 @@ def test_audit_log_shows_old_and_new_value_per_field(app, db, people):
     page = client.get("/audit-log?table=properties").data
     assert b"address" in page and b"2 New Street" in page
     assert b"1813 Ranstead" in page            # the old value is shown too
-    assert b"Ryan" in page                     # who made the change
+    assert b"Site Administrator" in page                     # who made the change
 
 
 def test_audit_log_filters_by_record(app, db, people):

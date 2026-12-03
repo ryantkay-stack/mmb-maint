@@ -169,7 +169,7 @@ def seed_demo(db, today: dt.date | None = None):
     db.flush()
 
     users = {
-        "admin": User(display_name="Ryan", role="Administrator"),
+        "admin": User(display_name="Site Administrator", role="Administrator"),
         "manager": User(display_name="Property manager (placeholder)", role="Manager"),
         "hvac": User(display_name="HVAC technician (placeholder)", role="Technician"),
         "maint": User(display_name="Maintenance technician (placeholder)", role="Technician"),

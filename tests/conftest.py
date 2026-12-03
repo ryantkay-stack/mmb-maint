@@ -36,7 +36,7 @@ def people(db):
     """Return the seeded placeholder users by role."""
     users = {u.display_name: u for u in db.query(User).all()}
     return {
-        "admin": users["Ryan"],
+        "admin": users["Site Administrator"],
         "manager": users["Property manager (placeholder)"],
         "hvac": users["HVAC technician (placeholder)"],
         "maint": users["Maintenance technician (placeholder)"],

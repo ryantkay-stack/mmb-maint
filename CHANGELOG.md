@@ -1,5 +1,9 @@
 # Changelog
 
+## Maj Management CMMS Alpha 1.12
+
+- Removed a personal name from the demo data, sign-in examples and documents. The demo administrator is now "Site Administrator" and the example sign-in is `siteadmin`.
+
 ## Maj Management CMMS Alpha 1.11
 
 - Inner display of iPhone Duo (about 600 to 800 px wide): the side menu stays beside the page as a narrow column, and the ☰ button still hides it.

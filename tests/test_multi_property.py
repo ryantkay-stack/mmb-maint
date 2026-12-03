@@ -59,12 +59,12 @@ def test_pages_need_sign_in_but_the_request_form_does_not(app):
 
 
 def test_sign_in_with_password_and_wrong_password(app, db, people):
-    services.set_sign_in(people["admin"], "Ryan", "correct horse")
+    services.set_sign_in(people["admin"], "siteadmin", "correct horse")
     db.commit()
     client = app.test_client()
-    bad = client.post("/login", data={"login_name": "ryan", "password": "nope"})
+    bad = client.post("/login", data={"login_name": "siteadmin", "password": "nope"})
     assert bad.status_code == 200 and b"match" in bad.data
-    good = client.post("/login", data={"login_name": "ryan", "password": "correct horse"})
+    good = client.post("/login", data={"login_name": "siteadmin", "password": "correct horse"})
     assert good.status_code == 302
     assert client.get("/").status_code == 200
     client.post("/logout")
@@ -86,7 +86,7 @@ def test_first_sign_in_setup_is_only_from_this_computer(app, db, people):
 
 def test_weak_password_is_refused(db, people):
     with pytest.raises(ValueError):
-        services.set_sign_in(people["admin"], "ryan", "short")
+        services.set_sign_in(people["admin"], "siteadmin", "short")
 
 
 def test_dev_switcher_is_off_unless_enabled(app, people):

@@ -66,14 +66,14 @@ def test_hosted_without_setup_code_offers_no_setup(tmp_path):
     assert "MMB_SETUP_CODE" in page
     assert 'name="setup_code"' not in page
     uid = first_user_id(app)
-    client.post("/login", data={"user_id": uid, "login_name": "ryan", "password": "longenough1",
+    client.post("/login", data={"user_id": uid, "login_name": "siteadmin", "password": "longenough1",
                                 "confirm": "longenough1", "setup_code": CODE}, **HTTPS)
     assert passwords_set(app) == 0
 
 
 def test_wrong_setup_code_sets_nothing(hosted):
     client = hosted.test_client()
-    resp = client.post("/login", data={"user_id": first_user_id(hosted), "login_name": "ryan",
+    resp = client.post("/login", data={"user_id": first_user_id(hosted), "login_name": "siteadmin",
                                        "password": "longenough1", "confirm": "longenough1",
                                        "setup_code": "not-the-code"}, **HTTPS)
     assert b"The setup code is not right." in resp.data
@@ -83,12 +83,12 @@ def test_wrong_setup_code_sets_nothing(hosted):
 def test_right_setup_code_creates_first_sign_in_then_closes(hosted):
     client = hosted.test_client()
     uid = first_user_id(hosted)
-    client.post("/login", data={"user_id": uid, "login_name": "ryan", "password": "longenough1",
+    client.post("/login", data={"user_id": uid, "login_name": "siteadmin", "password": "longenough1",
                                 "confirm": "longenough1", "setup_code": CODE}, **HTTPS)
     assert passwords_set(hosted) == 1
     page = client.get("/login", **HTTPS).get_data(as_text=True)
     assert 'name="setup_code"' not in page  # setup is closed once any password exists
-    resp = client.post("/login", data={"login_name": "ryan", "password": "longenough1"}, **HTTPS)
+    resp = client.post("/login", data={"login_name": "siteadmin", "password": "longenough1"}, **HTTPS)
     assert resp.status_code == 302
 
 
@@ -96,9 +96,9 @@ def test_wrong_codes_lock_setup_even_with_right_code(hosted):
     client = hosted.test_client()
     uid = first_user_id(hosted)
     for _ in range(5):
-        client.post("/login", data={"user_id": uid, "login_name": "ryan", "password": "longenough1",
+        client.post("/login", data={"user_id": uid, "login_name": "siteadmin", "password": "longenough1",
                                     "confirm": "longenough1", "setup_code": "wrong"}, **HTTPS)
-    resp = client.post("/login", data={"user_id": uid, "login_name": "ryan", "password": "longenough1",
+    resp = client.post("/login", data={"user_id": uid, "login_name": "siteadmin", "password": "longenough1",
                                        "confirm": "longenough1", "setup_code": CODE}, **HTTPS)
     assert b"Too many wrong setup codes" in resp.data
     assert passwords_set(hosted) == 0
@@ -141,10 +141,10 @@ def test_empty_database_setup_creates_first_administrator(tmp_path):
     client = app.test_client()
     page = client.get("/login", **HTTPS).get_data(as_text=True)
     assert 'name="display_name"' in page and 'name="user_id"' not in page
-    client.post("/login", data={"display_name": "Ryan", "login_name": "ryan", "password": "longenough1",
+    client.post("/login", data={"display_name": "Site Administrator", "login_name": "siteadmin", "password": "longenough1",
                                 "confirm": "longenough1", "setup_code": CODE}, **HTTPS)
     with app.extensions["session_factory"]() as db:
-        admin = db.query(User).filter(User.login_name == "ryan").one()
+        admin = db.query(User).filter(User.login_name == "siteadmin").one()
         assert admin.role == "Administrator" and admin.password_hash
-    resp = client.post("/login", data={"login_name": "ryan", "password": "longenough1"}, **HTTPS)
+    resp = client.post("/login", data={"login_name": "siteadmin", "password": "longenough1"}, **HTTPS)
     assert resp.status_code == 302
